@@ -1,6 +1,6 @@
 import { useGameAudio } from "./hooks/useGameAudio";
 import { useEffect, type ReactNode } from "react";
-import { Navigate, Routes, Route } from "react-router";
+import { Navigate, Routes, Route, useLocation } from "react-router";
 import LoginScreenV2 from "./pages/LoginScreenV2";
 import SignupScreenV2 from "./pages/SignupScreenV2";
 import HomePage from "./pages/HomePage";
@@ -11,7 +11,7 @@ import RoomInactivityWarning from "./components/RoomInactivityWarning";
 // V2 pages
 import MenuV2 from "./pages/MenuV2";
 import PublicRoomsV2 from "./pages/PublicRoomsV2";
-import ProfileV2 from "./pages/ProfileV2";
+import ProfileV2, { ProfileLoading } from "./pages/ProfileV2";
 import CreateRoomPageV2 from "./pages/CreateRoomPageV2";
 import WaitingRoomV2 from "./pages/WaitingRoomV2";
 import QuickJoinScreenV2 from "./pages/QuickJoinScreenV2";
@@ -22,10 +22,15 @@ import { useSocketRoomEvents } from "./hooks/useSocketRoomEvents";
 import { useRoomRecovery } from "./hooks/useRoomRecovery";
 import { useRoomSessionStore } from "./store/useRoomSessionStore";
 import RoomRecoveryScreen from "./components/RoomRecoveryScreen";
+import { onPrivateEmailVerificationRequired } from "./services/api/client";
 
 function SessionBootstrap() {
   const restoreSession = useUserStore((state) => state.restoreSession);
   const renewGoogleSession = useUserStore((state) => state.renewGoogleSession);
+
+  useEffect(() => onPrivateEmailVerificationRequired(() => {
+    useUserStore.getState().logout("email-verification");
+  }), []);
 
   useEffect(() => {
     void restoreSession();
@@ -45,12 +50,12 @@ function SessionBootstrap() {
   return null;
 }
 
-function AuthenticatedOnlyRoute({ children }: { children: ReactNode }) {
+function AuthenticatedOnlyRoute({ children, pending }: { children: ReactNode; pending?: ReactNode }) {
   const isSessionReady = useUserStore((state) => state.isSessionReady);
   const isLoggedIn = useUserStore((state) => state.isLoggedIn);
 
   if (!isSessionReady) {
-    return (
+    return pending ?? (
       <div className="flex min-h-screen items-center justify-center bg-background page-gutter">
         <p className="animate-pulse text-lg font-semibold text-muted-foreground">
           Validando tu sesión...
@@ -72,11 +77,20 @@ function App() {
   useSocketRoomEvents();
   const retryRecovery = useRoomRecovery();
   const recoveryStatus = useRoomSessionStore((state) => state.status);
+  const emailVerificationRequired = useUserStore((state) => state.emailVerificationRequired);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (emailVerificationRequired && pathname === "/login") {
+      useUserStore.setState({ emailVerificationRequired: false });
+    }
+  }, [emailVerificationRequired, pathname]);
 
   return (
     <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
       <SessionBootstrap />
-      {recoveryStatus !== "idle" ? <RoomRecoveryScreen onRetry={retryRecovery} /> : <>
+      {emailVerificationRequired && pathname !== "/login" ? <Navigate to="/login" replace /> :
+      recoveryStatus !== "idle" ? <RoomRecoveryScreen onRetry={retryRecovery} /> : <>
       <RoomInactivityWarning />
       <Routes>
         {/* Auth & Landing */}
@@ -104,7 +118,7 @@ function App() {
         <Route
           path="/profile"
           element={
-            <AuthenticatedOnlyRoute>
+            <AuthenticatedOnlyRoute pending={<ProfileLoading />}>
               <ProfileV2 />
             </AuthenticatedOnlyRoute>
           }

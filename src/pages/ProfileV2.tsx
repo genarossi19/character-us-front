@@ -1,182 +1,181 @@
+import { GameDataLoading } from "@/components/GameDataLoading";
+import { AccessHeader } from "@/components/AccessHeader";
+import { ProfileAvatarPicker } from "@/components/ProfileAvatarPicker";
+import { ProfileBadgeProgress } from "@/components/ProfileBadgeProgress";
+import { ProfileLanyard } from "@/components/ProfileLanyard";
 import { ProfileStats } from "@/components/ProfileStats";
-import { useNavigate } from "react-router";
-import { useUserStore } from "@/store/useUserStore";
-import { getDisplayName } from "@/lib/displayName";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ThemeToggleButton } from "@/components/ui/shadcn-io/theme-toggle-button";
-import { ArrowLeft, User, Mail, Shield, Gamepad2 } from "lucide-react";
-import { AVATAR_URLS } from "@/constants/avatars";
+import { Input } from "@/components/ui/input";
+import { useProfileStats } from "@/hooks/useProfileStats";
+import { getDisplayName } from "@/lib/displayName";
+import { updateDisplayNameRequest } from "@/services/api/auth";
+import { useUserStore, type User } from "@/store/useUserStore";
+import { ArrowUpRight, LoaderCircle, LogOut, Mail, Pencil, Save, ShieldCheck } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
+import "./profile-identity.css";
 
-export default function ProfileV2() {
+export function ProfileLoading() {
   const navigate = useNavigate();
-  const { user, setUser, logout } = useUserStore();
-
-  const handleAvatarChange = (avatar: string) => {
-    if (!user) return;
-    setUser({ ...user, avatarUrl: avatar });
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
-
-  if (!user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">Cargando perfil...</p>
-      </div>
-    );
-  }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="fixed top-0 left-0 w-full z-50 h-16 md:h-20 page-gutter flex items-center justify-between bg-card shadow-sm">
-        <div className="flex items-center gap-4">
-          <Button
-            onClick={() => navigate(-1)}
-            variant="ghost"
-            size="lg"
-            className="text-foreground hover:bg-accent/20"
-          >
-            <ArrowLeft className="h-5 w-5 mr-2" />
-            Volver
-          </Button>
-        </div>
+    <div className="min-h-screen bg-background text-foreground">
+      <AccessHeader onBack={() => navigate(-1)} />
+      <GameDataLoading title="Preparando tu perfil" description="Cargando tu información y tus logros…" />
+    </div>
+  );
+}
 
-        <div className="flex items-center gap-2">
-          <ThemeToggleButton />
-        </div>
-      </header>
+export default function ProfileV2() {
+  const user = useUserStore((state) => state.user);
+  return user ? <PlayerProfile key={user.id} user={user} /> : <ProfileLoading />;
+}
 
-      {/* Main */}
-      <main className="flex-1 flex items-center justify-center page-gutter pb-10 pt-28">
-        <div className="max-w-lg w-full space-y-6">
-          <div className="text-center space-y-2">
-            <h1 className="text-4xl font-bold text-foreground">Mi Perfil</h1>
-            <p className="text-muted-foreground">
-              Gestiona tu cuenta y personaliza tu avatar
-            </p>
+function PlayerProfile({ user }: { user: User }) {
+  const navigate = useNavigate();
+  const setUser = useUserStore((state) => state.setUser);
+  const logout = useUserStore((state) => state.logout);
+  const profileStats = useProfileStats(user.isGuest ? null : user.id);
+  const displayName = getDisplayName(user);
+  const [editingName, setEditingName] = useState(false);
+  const [name, setName] = useState("");
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const pencil = useRef<HTMLButtonElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const saving = useRef(false);
+  const nameTypography = "font-fredoka text-2xl font-semibold leading-tight tracking-tight md:text-3xl";
+  const nameActionStyle = "size-10 shrink-0 hover:bg-accent/15 hover:text-foreground";
+
+  function closeNameEditor() {
+    setEditingName(false);
+    requestAnimationFrame(() => pencil.current?.focus());
+  }
+
+  async function saveName(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || trimmed.length > 60 || saving.current) return;
+    const { token } = useUserStore.getState();
+    saving.current = true;
+    setSavingName(true);
+    setNameError("");
+    try {
+      const savedName = await updateDisplayNameRequest(trimmed);
+      const current = useUserStore.getState();
+      if (current.token === token && current.user?.id === user.id && !current.user.isGuest) {
+        setUser({ ...current.user, name: savedName });
+      }
+      closeNameEditor();
+    } catch (error) {
+      setNameError(error instanceof Error ? error.message : "No pudimos guardar tu nombre.");
+      nameInput.current?.focus();
+    } finally {
+      saving.current = false;
+      setSavingName(false);
+    }
+  }
+
+  if (!user.isGuest && !profileStats.stats && !profileStats.failed) return <ProfileLoading />;
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <AccessHeader onBack={() => navigate(-1)} />
+      <main className="page-container max-w-5xl space-y-4 pb-8 pt-22 md:pt-26">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-fredoka text-3xl font-semibold tracking-tight sm:text-4xl">Mi perfil</h1>
+          <div className="ms-auto flex items-center gap-2">
+            <Button type="button" variant="ghost" className="h-10 px-3 hover:bg-danger/10 hover:text-foreground" onClick={() => {
+              logout();
+              navigate("/login");
+            }}>
+              <LogOut aria-hidden="true" /> Cerrar sesión
+            </Button>
+            {!user.isGuest && (
+              <Button asChild variant="outline" className="h-10 bg-card hover:bg-accent/15 hover:text-foreground">
+                <Link to="/menu">Ir al menú <ArrowUpRight aria-hidden="true" /></Link>
+              </Button>
+            )}
           </div>
-
-          <Card className="shadow-lg border-none">
-            <CardContent className="p-8 space-y-6">
-              {/* Avatar */}
-              <div className="flex flex-col items-center space-y-4">
-                <div className="relative">
-                  <img
-                    src={user.avatarUrl}
-                    alt="Avatar"
-                    className="w-24 h-24 rounded-full border-4 border-accent shadow-lg"
-                  />
-                  {user.isGuest && (
-                    <div className="absolute -bottom-1 -right-1 bg-yellow-500 text-white text-xs px-2 py-0.5 rounded-full font-semibold">
-                      Invitado
-                    </div>
-                  )}
-                </div>
-
-                <div className="text-center">
-                  <h2 className="text-2xl font-bold text-foreground">
-                    {getDisplayName(user)}
-                  </h2>
-                  {user.email && (
-                    <p className="text-muted-foreground flex items-center justify-center gap-2 mt-1">
-                      <Mail className="h-4 w-4" />
-                      {user.email}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Info */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-                  <User className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Nombre</p>
-                    <p className="font-medium text-foreground">
-                      {getDisplayName(user)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-                  <Shield className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Tipo</p>
-                    <p className="font-medium text-foreground">
-                      {user.isGuest ? "Invitado" : "Registrado"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-                  <Gamepad2 className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm text-muted-foreground">ID</p>
-                    <p className="font-medium text-foreground font-mono text-sm">
-                      {user.id}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {!user.isGuest && <ProfileStats key={user.id} id={user.id} />}
-
-              {/* Avatar selection */}
-              <div className="space-y-3">
-                <p className="text-sm font-medium text-foreground">
-                  Cambiar avatar
-                </p>
-                <div className="grid grid-cols-4 gap-3">
-                  {AVATAR_URLS.map((avatar) => (
-                    <button
-                      key={avatar}
-                      onClick={() => handleAvatarChange(avatar)}
-                      className={`relative rounded-full overflow-hidden border-2 transition-all hover:scale-110 ${
-                        user.avatarUrl === avatar
-                          ? "border-accent shadow-lg scale-110"
-                          : "border-transparent hover:border-accent/50"
-                      }`}
-                    >
-                      <img
-                        src={avatar}
-                        alt={`Avatar ${avatar}`}
-                        className="w-full h-full object-cover aspect-square"
-                      />
-                      {user.avatarUrl === avatar && (
-                        <div className="absolute inset-0 bg-accent/20" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="space-y-3 pt-4">
-                {!user.isGuest && (
-                  <Button
-                    onClick={() => navigate("/menu")}
-                    className="w-full bg-gradient-to-br from-accent to-secondary hover:from-secondary hover:to-accent"
-                  >
-                    Ir al Menú
-                  </Button>
-                )}
-
-                <Button
-                  onClick={handleLogout}
-                  variant="outline"
-                  className="w-full"
-                >
-                  Cerrar Sesión
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
         </div>
+
+        <section aria-labelledby="profile-player" className="profile-identity grid min-w-0 gap-4 rounded-2xl border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <ProfileAvatarPicker value={user.avatarUrl} onChange={(avatarUrl) => setUser({ ...user, avatarUrl })} />
+            <div className="min-w-0 flex-1">
+              {editingName ? (
+                <>
+                  <h2 id="profile-player" className="sr-only">{displayName}</h2>
+                  <form onSubmit={saveName} onKeyDown={(event) => {
+                    if (event.key === "Escape" && !savingName) closeNameEditor();
+                  }} className="flex min-h-10 items-center gap-1">
+                    <div className={`relative min-w-0 overflow-hidden ${nameTypography}`}>
+                      <span aria-hidden="true" className="invisible block min-w-[2ch] whitespace-pre">{name}</span>
+                      <Input ref={nameInput} autoFocus autoComplete="name" enterKeyHint="done" aria-label="Nombre visible" required maxLength={60} value={name}
+                        readOnly={savingName} aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "profile-name-error" : undefined}
+                        onChange={(event) => setName(event.target.value)}
+                        className={`absolute inset-0 h-full rounded-none border-0 bg-transparent p-0 text-foreground caret-accent shadow-none focus-visible:ring-0 dark:bg-transparent ${nameTypography}`} />
+                    </div>
+                    <Button type="submit" variant="ghost" size="icon" aria-label={savingName ? "Guardando nombre" : "Guardar"}
+                      title="Guardar nombre" disabled={savingName || !name.trim()} className={nameActionStyle}>
+                      {savingName ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
+                    </Button>
+                  </form>
+                  {nameError && <p id="profile-name-error" role="alert" className="text-sm text-foreground">{nameError}</p>}
+                  <button type="button" onClick={closeNameEditor} disabled={savingName}
+                    className="cursor-pointer rounded-sm py-1 text-xs text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <div className="flex min-h-10 items-center gap-1">
+                  <h2 id="profile-player" className={`min-w-0 [overflow-wrap:anywhere] ${nameTypography}`}>{displayName}</h2>
+                  {!user.isGuest && (
+                    <Button ref={pencil} type="button" variant="ghost" size="icon" aria-label="Editar nombre"
+                      className={`text-muted-foreground ${nameActionStyle}`}
+                      onClick={() => {
+                        setName(displayName);
+                        setNameError("");
+                        setEditingName(true);
+                      }}>
+                      <Pencil aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
+              )}
+              {displayName !== user.username && <p className="mt-0.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">@{user.username}</p>}
+            </div>
+          </div>
+          <div className="min-w-0 space-y-1.5 border-t border-accent/25 pt-3 sm:max-w-64 sm:border-s sm:border-t-0 sm:ps-4 sm:pt-0">
+            <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <ShieldCheck className="profile-identity-icon size-4 shrink-0" aria-hidden="true" />
+              {user.isGuest ? "Invitado" : "Cuenta registrada"}
+            </p>
+            {user.email && (
+              <p className="flex min-w-0 items-start gap-2 text-sm text-foreground [overflow-wrap:anywhere]">
+                <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0">{user.email}</span>
+              </p>
+            )}
+          </div>
+        </section>
+
+        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,30%)] md:gap-x-6">
+          <div className="min-w-0 space-y-4">
+            {profileStats.credential && <ProfileBadgeProgress next={profileStats.credential.next} />}
+            {!user.isGuest && <ProfileStats {...profileStats} />}
+          </div>
+          <div className="min-w-0 md:col-start-2 md:row-start-1">
+            {profileStats.stats && profileStats.credential && (
+              <ProfileLanyard username={profileStats.stats.username} avatarUrl={user.avatarUrl} rank={profileStats.credential.rank} stats={profileStats.stats} />
+            )}
+            {user.isGuest && <ProfileLanyard username={user.username} avatarUrl={user.avatarUrl} rank="neutral" stats={null} />}
+          </div>
+        </div>
+
+        <footer className="border-t border-border px-1 pt-3">
+          <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">ID de jugador <span className="font-mono">{user.id}</span></p>
+        </footer>
       </main>
     </div>
   );

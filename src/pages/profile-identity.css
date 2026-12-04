@@ -1,0 +1,53 @@
+.profile-identity {
+  position: relative;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--accent) 31%, var(--border));
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--card));
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.profile-identity::before,
+.profile-identity::after {
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: 30%;
+  top: 50%;
+  border: 2px solid currentColor;
+  border-radius: 0.65rem;
+  transform: translateY(-50%) rotate(38deg);
+  pointer-events: none;
+  content: "";
+}
+
+.profile-identity::before {
+  width: 2.6rem;
+  height: 2.6rem;
+  color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.profile-identity::after {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-end: -1.15rem;
+  margin-top: -1rem;
+  border-radius: 0.3rem;
+  color: color-mix(in srgb, var(--primary) 50%, transparent);
+}
+
+.profile-identity-avatar {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  background-color: color-mix(in srgb, var(--accent) 24%, var(--card));
+  box-shadow: 2px 3px 0 color-mix(in srgb, var(--accent) 48%, var(--card));
+}
+
+.profile-identity-icon {
+  color: color-mix(in srgb, var(--accent) 55%, var(--foreground));
+}
+
+@media (width < 40rem) {
+  .profile-identity::before,
+  .profile-identity::after {
+    inset-inline-end: 14%;
+    top: 28%;
+  }
+}
