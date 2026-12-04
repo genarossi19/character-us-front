@@ -54,6 +54,7 @@ export default function PublicRoomsV2() {
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          if (error.code === "EMAIL_VERIFICATION_REQUIRED") return;
           logout();
           navigate("/login", { replace: true });
           return;

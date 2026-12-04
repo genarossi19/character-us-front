@@ -8,7 +8,10 @@ import {
   refreshGoogleSessionRequest,
   logoutGoogleSessionRequest,
   signupRequest,
+  verifyEmailRequest,
+  type AuthResponse,
   type AuthUserResponse,
+  type EmailVerificationChallenge,
   type SignupPayload,
 } from "@/services/api/auth";
 import { AVATAR_URLS } from "@/constants/avatars";
@@ -62,12 +65,14 @@ interface UserState {
   isLoggedIn: boolean;
   isRestoringSession: boolean;
   isSessionReady: boolean;
+  emailVerificationRequired: boolean;
 
   loginAsGuest: (username: string) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<EmailVerificationChallenge | undefined>;
   loginWithGoogle: (credential: string) => Promise<void>;
-  signup: (payload: SignupPayload) => Promise<void>;
-  logout: () => void;
+  signup: (payload: SignupPayload) => Promise<EmailVerificationChallenge>;
+  verifyEmail: (verificationToken: string, otp: string, signal: AbortSignal) => Promise<void>;
+  logout: (reason?: "email-verification") => void;
   setUser: (user: User) => void;
   restoreSession: () => Promise<void>;
   renewGoogleSession: () => Promise<void>;
@@ -145,6 +150,24 @@ function createRegisteredUser(
   };
 }
 
+function localAccountSession(response: AuthResponse, avatarUrl?: string) {
+  const claims = decodeAccessToken(response.token);
+  const user = createRegisteredUser(response.user, avatarUrl);
+
+  accountGeneration++;
+  googleSessionHint(false);
+  setAccessToken(response.token);
+  return {
+    user,
+    token: response.token,
+    claims,
+    isLoggedIn: true,
+    isRestoringSession: false,
+    isSessionReady: true,
+    emailVerificationRequired: false,
+  };
+}
+
 export const useUserStore = create<UserState>()(
   persist(
     (set, get) => ({
@@ -154,6 +177,7 @@ export const useUserStore = create<UserState>()(
       isLoggedIn: false,
       isRestoringSession: false,
       isSessionReady: false,
+      emailVerificationRequired: false,
 
       loginAsGuest: (username) => {
         accountGeneration++;
@@ -176,21 +200,8 @@ export const useUserStore = create<UserState>()(
 
       login: async (email, password) => {
         const response = await loginRequest(email, password);
-        const claims = decodeAccessToken(response.token);
-        const avatarUrl = get().user?.avatarUrl;
-        const user = createRegisteredUser(response.user, avatarUrl);
-
-        accountGeneration++;
-        googleSessionHint(false);
-        setAccessToken(response.token);
-        set({
-          user,
-          token: response.token,
-          claims,
-          isLoggedIn: true,
-          isRestoringSession: false,
-          isSessionReady: true,
-        });
+        if ("verificationToken" in response) return response;
+        set(localAccountSession(response, get().user?.avatarUrl));
       },
 
       loginWithGoogle: async (credential) => {
@@ -202,30 +213,21 @@ export const useUserStore = create<UserState>()(
         set({ user: createRegisteredUser(response.user, get().user?.avatarUrl), token: response.token, claims, isLoggedIn: true, isRestoringSession: false, isSessionReady: true });
       },
 
-      signup: async (payload) => {
-        const response = await signupRequest(payload);
-        const claims = decodeAccessToken(response.token);
-        const user = createRegisteredUser(response.user);
+      signup: signupRequest,
 
-        accountGeneration++;
-        googleSessionHint(false);
-        setAccessToken(response.token);
-        set({
-          user,
-          token: response.token,
-          claims,
-          isLoggedIn: true,
-          isRestoringSession: false,
-          isSessionReady: true,
-        });
+      verifyEmail: async (verificationToken, otp, signal) => {
+        const response = await verifyEmailRequest(verificationToken, otp, signal);
+        if (!signal.aborted) set(localAccountSession(response, get().user?.avatarUrl));
       },
 
-      logout: () => {
+      logout: (reason) => {
         accountGeneration++;
         const hadGoogleSession = googleSessionHint();
         googleSessionHint(false);
-        if (hadGoogleSession) void logoutGoogleSessionRequest().catch(() => {});
-        disableGoogleAutoSelect();
+        if (reason !== "email-verification") {
+          if (hadGoogleSession) void logoutGoogleSessionRequest().catch(() => {});
+          disableGoogleAutoSelect();
+        }
         setAccessToken(null);
         set({
           user: null,
@@ -234,6 +236,7 @@ export const useUserStore = create<UserState>()(
           isLoggedIn: false,
           isRestoringSession: false,
           isSessionReady: true,
+          emailVerificationRequired: reason === "email-verification",
         });
         removeStoredSession();
       },

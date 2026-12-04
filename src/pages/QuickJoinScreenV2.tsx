@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { FormActionButton } from "@/components/ui/form-actions";
 import { Input } from "@/components/ui/input";
 import RoomCodeInput from "@/components/RoomCodeInput";
@@ -275,8 +275,8 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`flex min-h-screen flex-col bg-background page-gutter pb-10 text-foreground ${isLoggedIn ? "pt-24" : "pt-28 sm:pt-24"}`}>
-        <AccessHeader onBack={handleBack} showSignIn={!isLoggedIn} />
+      <div className="flex min-h-screen flex-col bg-background page-gutter pb-10 pt-24 text-foreground">
+        <AccessHeader onBack={handleBack} />
         <main className="mx-auto flex w-full max-w-xl flex-1 sm:max-w-2xl items-center py-6">
           <motion.div className="w-full" initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
             <Card className="w-full gap-7 overflow-hidden border-accent/20 bg-card pb-7 pt-0 shadow-lg shadow-black/5 sm:pb-10">
@@ -302,7 +302,19 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
               </motion.div>
               {(joining || !isSessionReady) && <p role="status" className="px-6 text-sm text-muted-foreground sm:px-8">{joining ? "Esperando respuesta…" : "Verificando tu sesión…"}</p>}
             </Card>
-            {!isLoggedIn && <p className="mt-6 flex items-start justify-center gap-2 text-sm text-muted-foreground"><Users className="size-3.5 shrink-0" aria-hidden="true" />Puedes entrar como invitado, sin crear una cuenta.</p>}
+            {isSessionReady && !isLoggedIn && (
+              <div className="mt-5 text-center text-sm text-muted-foreground">
+                <p>Puedes entrar como invitado.</p>
+                <div className="mt-1 flex flex-wrap justify-center gap-x-5">
+                  <Link to="/login" className="rounded-sm py-2 font-medium text-foreground underline underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-ring">
+                    Iniciar sesión
+                  </Link>
+                  <Link to="/signup" className="rounded-sm py-2 font-medium text-foreground underline underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-ring">
+                    Crear cuenta
+                  </Link>
+                </div>
+              </div>
+            )}
           </motion.div>
         </main>
       </div>

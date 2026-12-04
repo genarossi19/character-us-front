@@ -20,11 +20,11 @@ npm ci
 npm run dev
 ```
 
-- `VITE_API_URL`: base HTTP, por defecto `http://localhost:3000/api`.
-- `VITE_SOCKET_URL`: origen Socket.IO, por defecto `http://localhost:3000`.
+- `npm run dev` sirve el frontend en `http://localhost:5173`. [`.env.development`](.env.development) apunta la API HTTP y Socket.IO al backend local en `http://localhost:3000`.
+- `npm run build` lee [`.env.production`](.env.production), que apunta ambos clientes al backend de Render.
 - `VITE_GOOGLE_CLIENT_ID`: ID OAuth web público. Debe coincidir con `GOOGLE_CLIENT_ID` del servidor. Habilitá el origen del frontend en Google y en el CORS del servidor. Para desarrollo, usá `http://localhost:5173`. Sin Client ID sigue disponible el acceso por contraseña.
 
-Reiniciá Vite al cambiar variables. Para probar desde un celular, usá URLs del backend alcanzables desde el dispositivo y habilitá el origen LAN. Vite publica el origen LAN para que los QR generados desde localhost funcionen en la red.
+Reiniciá Vite al cambiar variables. Para probar desde un celular, definí URLs del backend alcanzables desde el dispositivo en `.env.development.local` y habilitá el origen LAN en el backend. Vite publica el origen LAN para que los QR generados desde localhost funcionen en la red.
 
 ## Verificación
 
@@ -41,6 +41,6 @@ Reiniciá Vite al cambiar variables. Para probar desde un celular, usá URLs del
 
 El frontend se sirve como Static Site. [Producción](https://characterus-front.onrender.com/) · [Configuración del Blueprint](render.yaml).
 
-- Build `npm ci && npm run build` y publicación de `dist`. Definí las variables de Vite en el servicio antes del build.
+- Build `npm ci && npm run build` y publicación de `dist`. Si usás Google, definí `VITE_GOOGLE_CLIENT_ID` en Render antes del build. Las variables definidas en Render tienen prioridad sobre `.env.production`.
 - Configurá el rewrite `/*` → `/index.html` para abrir y recargar rutas de BrowserRouter. Un servicio creado manualmente requiere agregar la regla en **Redirects/Rewrites**. El Blueprint ya la declara.
 - Las invitaciones y los QR usan `/join/:roomId` con el UUID de la sala. El código de seis dígitos se ingresa en `/join`. Después de desplegar ambos servicios, verificá la apertura directa de `/login` y de una invitación válida.

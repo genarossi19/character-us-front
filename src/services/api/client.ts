@@ -34,17 +34,21 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
   readonly fieldErrors?: Record<string, string[]>;
+  readonly verificationToken?: string;
+  readonly retryAfterSeconds?: number;
 
   constructor(
     status: number,
     message: string,
-    options?: { code?: string; fieldErrors?: Record<string, string[]> }
+    options?: Pick<ApiError, "code" | "fieldErrors" | "verificationToken" | "retryAfterSeconds">
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = options?.code;
     this.fieldErrors = options?.fieldErrors;
+    this.verificationToken = options?.verificationToken;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
   }
 }
 
@@ -53,6 +57,27 @@ interface ApiErrorPayload {
   error?: string;
   code?: string;
   errors?: Record<string, string[]>;
+  verificationToken?: string;
+  retryAfterSeconds?: number;
+}
+
+export function onPrivateEmailVerificationRequired(onDenied: () => void): () => void {
+  const interceptor = authenticatedApi.interceptors.response.use(undefined, (error: unknown) => {
+    if (axios.isAxiosError<ApiErrorPayload>(error) && error.response?.status === 403) {
+      const payload = error.response.data;
+      const token = getAccessToken();
+      if (
+        payload?.code === "EMAIL_VERIFICATION_REQUIRED" &&
+        !payload.verificationToken &&
+        token &&
+        error.config?.headers.get("Authorization") === `Bearer ${token}`
+      ) {
+        onDenied();
+      }
+    }
+    throw error;
+  });
+  return () => authenticatedApi.interceptors.response.eject(interceptor);
 }
 
 export function getApiError(error: unknown): ApiError {
@@ -70,6 +95,11 @@ export function getApiError(error: unknown): ApiError {
   return new ApiError(
     status,
     payload?.message || payload?.error || axiosError.message || "Error de red",
-    { code: payload?.code, fieldErrors: payload?.errors }
+    {
+      code: payload?.code,
+      fieldErrors: payload?.errors,
+      verificationToken: payload?.verificationToken,
+      retryAfterSeconds: payload?.retryAfterSeconds,
+    }
   );
 }

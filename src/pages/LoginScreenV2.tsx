@@ -9,12 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Mail, Lock, LoaderCircle, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { AccessHeader } from "@/components/AccessHeader";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
+import PasswordRecoveryForm, { type RecoveryRetry } from "@/components/PasswordRecoveryForm";
+import EmailVerificationForm from "@/components/EmailVerificationForm";
+import type { EmailVerificationChallenge } from "@/services/api/auth";
+import type { ApiError } from "@/services/api/client";
 
 export default function LoginScreenV2() {
   const navigate = useNavigate();
   const navigateAuth = useAuthNavigation();
   const reduced = useReducedMotion() || isAuthTransitionActive();
   const errorRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const recoveryLinkRef = useRef<HTMLButtonElement>(null);
+  const restoreLoginFocus = useRef<"heading" | "recovery" | null>(null);
   const login = useUserStore((s) => s.login);
   const loginWithGoogle = useUserStore((s) => s.loginWithGoogle);
   const submitting = useRef(false);
@@ -24,10 +31,46 @@ export default function LoginScreenV2() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [recovering, setRecovering] = useState(false);
+  const [recoveryRetry, setRecoveryRetry] = useState<RecoveryRetry | null>(null);
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
+  const [verification, setVerification] = useState<EmailVerificationChallenge | null>(null);
 
   useEffect(() => {
     if (authError && !isLoading) errorRef.current?.focus();
   }, [authError, isLoading]);
+
+  useEffect(() => {
+    if (!recovering && !verification && restoreLoginFocus.current) {
+      const target = restoreLoginFocus.current === "heading" ? headingRef : recoveryLinkRef;
+      restoreLoginFocus.current = null;
+      target.current?.focus();
+    }
+  }, [recovering, verification]);
+
+  function closeRecovery() {
+    restoreLoginFocus.current = "recovery";
+    setRecovering(false);
+  }
+
+  function closeVerification(error?: ApiError) {
+    setVerification(null);
+    if (error) {
+      setAuthError(error.fieldErrors?.verificationToken?.[0] ?? error.message);
+    } else {
+      restoreLoginFocus.current = "heading";
+    }
+  }
+
+  function handlePasswordRecovered(recoveredEmail: string) {
+    setEmail(recoveredEmail);
+    setPassword("");
+    setShowPassword(false);
+    setTouched({ email: false, password: false });
+    setPasswordUpdated(true);
+    restoreLoginFocus.current = "heading";
+    setRecovering(false);
+  }
 
   const emailIsValid = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
   const emailInvalid =
@@ -45,7 +88,15 @@ export default function LoginScreenV2() {
     setAuthError(null);
     setIsLoading(true);
     try {
-      await login(email, password);
+      const challenge = await login(email, password);
+      if (challenge) {
+        setPassword("");
+        setShowPassword(false);
+        setTouched({ email: false, password: false });
+        setPasswordUpdated(false);
+        setVerification(challenge);
+        return;
+      }
       navigate("/menu");
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "No se pudo iniciar sesión");
@@ -74,7 +125,11 @@ export default function LoginScreenV2() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col bg-background page-gutter pb-10 pt-24 text-foreground lg:pb-6">
-        <AccessHeader onBack={() => navigate(-1)} />
+        <AccessHeader onBack={() => {
+          if (verification) closeVerification();
+          else if (recovering) closeRecovery();
+          else navigate(-1);
+        }} />
 
         <main className="mx-auto flex w-full max-w-xl flex-1 items-center py-6 sm:max-w-2xl lg:max-w-6xl lg:py-0">
           <motion.div className="w-full" initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
@@ -98,8 +153,14 @@ export default function LoginScreenV2() {
 
                 <CardContent className="auth-form px-6 py-7 sm:px-10 sm:py-8 lg:flex lg:items-center lg:px-8 lg:py-6 xl:px-10">
                   <div className="mx-auto w-full max-w-[400px]">
-                  <h1 tabIndex={-1} className="text-3xl font-semibold outline-none sm:text-4xl">Iniciar sesión</h1>
+                  {verification ? (
+                    <EmailVerificationForm challenge={verification} onVerified={() => navigate("/menu")} onExit={closeVerification} backLabel="Volver a iniciar sesión" />
+                  ) : recovering ? (
+                    <PasswordRecoveryForm initialEmail={email} retry={recoveryRetry} onCodeRequested={setRecoveryRetry} onCancel={closeRecovery} onRecovered={handlePasswordRecovered} />
+                  ) : <>
+                  <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold outline-none sm:text-4xl">Iniciar sesión</h1>
                   <p className="mb-5 mt-2 text-base text-muted-foreground sm:text-lg">Accede para empezar tu próxima partida.</p>
+                  {passwordUpdated && <p role="status" className="mb-4 text-sm text-foreground">Tu contraseña se actualizó. Inicia sesión con tu contraseña nueva.</p>}
 
                   <GoogleSignInButton onCredential={handleGoogleCredential} disabled={isLoading} />
                   <div className="my-4 flex items-center gap-3 text-sm text-muted-foreground"><span className="h-px flex-1 bg-border" /><span>o con tu correo</span><span className="h-px flex-1 bg-border" /></div>
@@ -138,12 +199,20 @@ export default function LoginScreenV2() {
                         </button>
                       </div>
                       {passwordInvalid && <p id="password-error" className="mt-2 text-sm text-danger">La contraseña debe tener al menos 6 caracteres.</p>}
+                      <button ref={recoveryLinkRef} type="button" onClick={() => {
+                        setAuthError(null);
+                        setPasswordUpdated(false);
+                        setRecovering(true);
+                      }} className="mt-1 min-h-11 rounded-sm text-sm font-semibold text-foreground underline decoration-accent underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-ring">
+                        ¿Olvidaste tu contraseña?
+                      </button>
                     </div>
 
                     <div><FormActionButton tone="accent" type="submit" disabled={!formValid || isLoading}>Iniciar sesión</FormActionButton></div>
                   </form>
 
                   <p className="mt-5 text-center text-base text-muted-foreground">¿No tienes cuenta? <button type="button" onClick={() => { void navigateAuth("/signup"); }} className="rounded-sm font-semibold text-foreground underline decoration-accent underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-ring">Regístrate</button></p>
+                  </>}
                   </div>
                 </CardContent>
               </div>
