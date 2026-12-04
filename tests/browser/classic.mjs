@@ -10,11 +10,11 @@ const requireBackend = createRequire(new URL("package.json", backend));
 const { Server } = requireBackend("socket.io");
 
 const scenarios = [
-  { size: 4, count: 1, winner: "innocent", tieFirst: true },
-  { size: 4, count: 1, winner: "impostor" },
-  { size: 6, count: 2, winner: "impostor" },
-  { size: 6, count: 2, winner: "innocent" },
-  { size: 8, count: 3, winner: "impostor" },
+  { size: 4, count: 1, winner: "innocent", rounds: ["tie", "impostor"] },
+  { size: 4, count: 1, winner: "impostor", rounds: ["innocent", "innocent"] },
+  { size: 6, count: 2, winner: "impostor", rounds: ["innocent", "innocent"] },
+  { size: 6, count: 2, winner: "innocent", rounds: ["impostor", "impostor"] },
+  { size: 8, count: 3, winner: "innocent", rounds: ["impostor", "impostor", "impostor"] },
 ];
 async function readSnapshot(page, roomId) {
   return page.evaluate(async id => {
@@ -24,7 +24,9 @@ async function readSnapshot(page, roomId) {
 }
 
 const cases = ["classic", "anonymous"].flatMap(mode => scenarios.map(scenario => ({ ...scenario, mode })));
-for (const {size, count, winner, tieFirst, mode} of cases) test(`${mode}: ${size} players, ${count} impostors, ${winner}`, { timeout: 120_000 }, async (t) => {
+cases.push({ mode: "anonymous", size: 5, count: 2, winner: "innocent", rounds: ["innocent", "impostor", "impostor"] });
+
+for (const {size, count, winner, rounds, mode} of cases) test(`${mode}: ${size} players, ${count} impostors, ${winner}`, { timeout: 120_000 }, async (t) => {
   process.env.ADMIN_EMAIL = "browser@example.invalid";
   process.env.ADMIN_HASH = "unused";
   process.env.JWT_SECRET = "local-browser-test-only";
@@ -59,7 +61,7 @@ for (const {size, count, winner, tieFirst, mode} of cases) test(`${mode}: ${size
   } });
   await vite.listen();
   t.after(() => vite.close());
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL, executablePath: process.env.BROWSER_EXECUTABLE_PATH });
   t.after(() => browser.close());
 
   async function join(name) {
@@ -128,9 +130,18 @@ for (const {size, count, winner, tieFirst, mode} of cases) test(`${mode}: ${size
   }
   const impostors = players.filter(p => p.role.isImpostor);
   assert.equal(impostors.length, count);
-  const innocents = players.filter(p => !p.role.isImpostor);
+  for (const player of players) {
+    const teammates = mode === "classic" && player.role.isImpostor ? impostors.filter(p => p !== player) : [];
+    assert.deepEqual(new Set(player.role.impostorIds ?? []), new Set(teammates.map(p => p.id)));
+    assert.deepEqual(await player.page.getByRole("list", { name: "Compañeros impostores" }).getByRole("listitem").allTextContents(),
+      players.filter(p => teammates.includes(p)).map(p => p.name));
+  }
+
+  const eliminations = mode === "anonymous" && winner === "impostor" && count > 1 ? [...rounds, "innocent"] : rounds;
   let alive = [...players];
-  for (let round = 1; round <= 2; round++) {
+  let totalVotes = 0;
+  for (const [index, elimination] of eliminations.entries()) {
+    const round = index + 1;
     for (let i = 0; i < alive.length; i++) {
       const actor = await Promise.any(alive.map(async p => {
         await p.page.getByLabel("Tu palabra para esta ronda").waitFor();
@@ -169,8 +180,8 @@ for (const {size, count, winner, tieFirst, mode} of cases) test(`${mode}: ${size
       });
       await alive[0].page.waitForFunction(d => window.playedDurations.includes(d), duration);
     }
-    const tie = tieFirst && round === 1;
-    const target = winner === "impostor" ? innocents[round-1] : impostors[tieFirst ? 0 : round-1];
+    const tie = elimination === "tie";
+    const target = alive.find(player => player.role.isImpostor === (elimination === "impostor"));
     const votes = {};
     for (const [i, p] of alive.entries()) {
       const choice = tie ? players[[1,0,0,1][i]] : p === target ? alive.find(x => x !== target) : target;
@@ -191,18 +202,33 @@ for (const {size, count, winner, tieFirst, mode} of cases) test(`${mode}: ${size
         }
       }
     }
+    totalVotes += alive.length;
+    if (!tie) alive = alive.filter(p => p !== target);
+    const remaining = alive.filter(p => p.role.isImpostor).length;
+    const lastRound = round === eliminations.length;
     for (const p of players) {
-      await p.page.getByRole("heading",{name: round === 2 ? (winner === "innocent" ? "Ganan los inocentes":count === 1 ? "Gana el impostor" : "Ganan los impostores") : /Resultado/i}).first().waitFor();
+      await p.page.getByRole("heading", { name: lastRound
+        ? (winner === "innocent" ? "Ganan los inocentes" : count === 1 ? "Gana el impostor" : "Ganan los impostores")
+        : `Resultados de la ronda ${round}`, exact: true }).waitFor();
       const result = p.frames.filter(([key]) => key === "roundResults").at(-1)[1];
       assert.equal(result.round, round);
       assert.deepEqual(result.votes, mode === "anonymous" ? {} : votes);
       assert.equal(result.eliminatedPlayer?.socketId ?? null, tie ? null : target.id);
+      assert.equal(result.remainingImpostors, elimination === "impostor" ? remaining : undefined);
+      assert.ok(!("impostorIds" in result));
+      if (elimination === "impostor" && !lastRound) {
+        const notice = remaining === 1 ? "Todavía queda 1 impostor en juego." : `Todavía quedan ${remaining} impostores en juego.`;
+        await p.page.getByText(notice, { exact: true }).waitFor();
+        if (mode === "anonymous") {
+          assert.doesNotMatch(await p.page.locator("main").innerText(), /compañeros? impostor/i);
+        }
+      }
+      if (lastRound && winner === "innocent") await p.page.getByText("Era el último impostor.").waitFor();
     }
-    if (!tie) alive = alive.filter(p => p !== target);
-    const remaining = alive.filter(p => p.role.isImpostor).length;
-    if (round === 1) assert.ok(remaining > 0 && alive.length > 2 * remaining);
-    else if (winner === "impostor") assert.equal(alive.length, 2 * remaining);
-    else assert.equal(remaining, 0);
+    if (lastRound && winner === "impostor") {
+      assert.equal(alive.length, 2 * remaining - Number(mode === "anonymous" && count > 1));
+    }
+    if (lastRound && winner === "innocent") assert.equal(remaining, 0);
   }
   for (const p of players) {
     const end = p.frames.findIndex(([key]) => key === "gameEnded");
@@ -212,7 +238,7 @@ for (const {size, count, winner, tieFirst, mode} of cases) test(`${mode}: ${size
     if (mode === "anonymous") {
       for (const r of p.frames[end][1].rounds) assert.deepEqual(r.votes, {});
       const updates = p.frames.filter(([key]) => key === "voteUpdate");
-      assert.equal(updates.length, size + (tieFirst ? size : size - 1));
+      assert.equal(updates.length, totalVotes);
       for (const [, update] of updates) {
         assert.deepEqual(update, { votes: {}, visible: false, voterId: update.voterId });
         assert.ok(players.some(player => player.id === update.voterId));

@@ -23,7 +23,7 @@ export default function CharacterReveal() {
             initial={{ scale: 0, rotateY: 180 }}
             animate={{ scale: 1, rotateY: 0 }}
             transition={{ duration: 0.6, ease: "easeOut" }}
-            className="flex flex-col items-center gap-4"
+            className="flex max-w-full flex-col items-center gap-4"
           >
             <p className="text-xs uppercase tracking-widest text-muted-foreground">Tu identidad · solo tú puedes verla</p>
             <div className={`flex size-36 items-center justify-center overflow-hidden rounded-3xl border-2 shadow-xl sm:size-56 ${isImpostor ? "border-impostor/40 bg-impostor/10" : "border-accent/40"}`}>

@@ -4,8 +4,10 @@ import { useRoomStore } from "@/store/useRoomStore";
 import { ArrowRight, Handshake, UserRoundX } from "lucide-react";
 
 export default function RoundResults() {
-  const { eliminatedPlayer, wasImpostor, currentRound, votes } =
+  const { eliminatedPlayer, wasImpostor, currentRound, votes, roundResults } =
     useGameStore();
+  const latestResult = roundResults.at(-1);
+  const remainingImpostors = latestResult?.round === currentRound ? latestResult.remainingImpostors : undefined;
   const players = useRoomStore((s) => s.players);
   const visibleVotes = useRoomStore((s) => s.room?.settings.visibleVotes ?? false);
 
@@ -57,6 +59,13 @@ export default function RoundResults() {
                 ? "¡Era un impostor!"
                 : "Era un Inocente"}
             </p>
+            {wasImpostor && remainingImpostors !== 0 && (
+              <p role="status" className="rounded-xl border border-impostor/30 bg-impostor/10 px-4 py-2 text-lg font-semibold text-foreground">
+                {remainingImpostors === undefined ? "Todavía queda al menos un impostor en juego."
+                  : remainingImpostors === 1 ? "Todavía queda 1 impostor en juego."
+                  : `Todavía quedan ${remainingImpostors} impostores en juego.`}
+              </p>
+            )}
           </motion.div>
         ) : (
           <motion.div

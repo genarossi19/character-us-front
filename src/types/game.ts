@@ -111,6 +111,7 @@ export interface RoundResult {
   round: number;
   eliminatedPlayer: Player | null;
   wasImpostor: boolean;
+  remainingImpostors?: number;
   votes: Record<string, string>;
   wordHints: WordHint[];
 }
@@ -128,6 +129,7 @@ export interface CreateRoomPayload {
   username: string;
   token: string;
   settings: RoomSettings;
+  avatarUrl?: string;
 }
 
 export type JoinRoomPayload = {

@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Users, Lock, Gamepad2, Settings, Eye, EyeOff, Sparkles, Globe2, Minus, Plus, Play, VenetianMask, SlidersHorizontal, Check, LoaderCircle } from "lucide-react";
+import { Users, Lock, Gamepad2, Settings, Eye, EyeOff, Globe2, Minus, Plus, Play, VenetianMask, SlidersHorizontal, Check, LoaderCircle } from "lucide-react";
 import { FormActionButton } from "@/components/ui/form-actions";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { SocketAckError, useSocketRoom } from "@/hooks/useSocketRoom";
 import { useUserStore } from "@/store/useUserStore";
 import { fetchCategories, type Category } from "@/services/api/category";
 import type { RoomMode, RoomSettings } from "@/types/game";
+import { GameDataLoading } from "@/components/GameDataLoading";
 import NavBarLoggued from "@/components/NavBarLoggued";
 import { applyRoomModeRules, getMaxImpostors, getMinimumPlayers } from "@/lib/roomModeRules";
 
@@ -36,60 +37,6 @@ const defaultSettings: RoomSettings = {
 };
 
 const ROUND_LIMITS = [3, 5, 10] as const;
-
-function CategoryLoading() {
-  return (
-    <main className="flex min-h-screen items-center justify-center page-gutter pt-20 md:h-dvh md:min-h-0 md:overflow-hidden md:pt-24">
-      <section
-        className="relative w-full max-w-md overflow-hidden rounded-3xl border border-accent/25 bg-card px-6 py-10 text-center shadow-xl animate-bounce-in"
-        aria-live="polite"
-        aria-label="Cargando categorías"
-      >
-        <div className="absolute inset-x-10 top-1/2 h-24 -translate-y-1/2 rounded-full bg-accent/10 blur-3xl" />
-        <div className="relative mx-auto mb-7 h-40 w-40">
-          <div className="absolute inset-0 rounded-full border-2 border-dashed border-accent/50 motion-reduce:animate-none animate-[spin_10s_linear_infinite]" />
-          <div className="absolute inset-4 rounded-full border border-primary/30 motion-reduce:animate-none animate-[spin_7s_linear_infinite_reverse]" />
-          <img
-            src="/avatars/astronaut.webp"
-            alt=""
-            className="absolute left-1 top-12 h-12 w-12 rounded-full border-2 border-card object-cover shadow-md motion-reduce:animate-none animate-bounce"
-          />
-          <img
-            src="/avatars/medico.webp"
-            alt=""
-            className="absolute right-0 top-5 h-14 w-14 rounded-full border-2 border-card object-cover shadow-md motion-reduce:animate-none animate-bounce [animation-delay:-0.5s]"
-          />
-          <img
-            src="/avatars/soldado.webp"
-            alt=""
-            className="absolute bottom-0 left-14 h-12 w-12 rounded-full border-2 border-card object-cover shadow-md motion-reduce:animate-none animate-bounce [animation-delay:-1s]"
-          />
-          <div className="absolute inset-0 m-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-secondary shadow-lg motion-reduce:animate-none animate-pulse">
-            <Gamepad2 className="h-8 w-8 text-light" />
-          </div>
-        </div>
-        <div className="relative space-y-2">
-          <p className="flex items-center justify-center gap-2 text-xl font-bold text-foreground">
-            <Sparkles className="h-5 w-5 text-primary" />
-            Preparando la partida
-          </p>
-          <p className="text-muted-foreground">
-            Reuniendo personajes y categorías para ti...
-          </p>
-          <div className="flex justify-center gap-1 pt-2" aria-hidden="true">
-            {[0, 1, 2].map((dot) => (
-              <span
-                key={dot}
-                className="h-2.5 w-2.5 rounded-full bg-primary motion-reduce:animate-none animate-bounce"
-                style={{ animationDelay: `${dot * 150}ms` }}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-    </main>
-  );
-}
 
 export default function CreateRoomPageV2() {
   const navigate = useNavigate();
@@ -180,6 +127,7 @@ export default function CreateRoomPageV2() {
         username: user.username,
         token,
         settings,
+        avatarUrl: user.avatarUrl,
       });
     } catch (error) {
       if (error instanceof SocketAckError) {
@@ -228,7 +176,7 @@ export default function CreateRoomPageV2() {
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-background text-foreground">
         <NavBarLoggued />
-        {categoriesLoading ? <CategoryLoading /> : (
+        {categoriesLoading ? <GameDataLoading title="Preparando la partida" description="Reuniendo personajes y categorías para ti..." /> : (
           <main className="page-container pb-6 pt-24">
             <header className="mb-4 flex items-center justify-between gap-4">
               <div>

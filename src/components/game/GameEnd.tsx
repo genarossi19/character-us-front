@@ -18,11 +18,23 @@ export default function GameEnd() {
     ...roundResults.flatMap((result) => result.wasImpostor && result.eliminatedPlayer ? [result.eliminatedPlayer.socketId] : []),
   ]);
   const impostors = finalPlayers.filter((player) => revealedIds.has(player.socketId));
-  const outcomeText = finalResult?.reason === "round_limit"
-    ? "Al menos un impostor sobrevivió a la última votación."
-    : innocentsWon ? "Las pistas y las sospechas dieron resultado."
-    : impostors.length > 1 ? "Consiguieron pasar desapercibidos hasta el final."
+  let outcomeText = impostors.length > 1 ? "Consiguieron pasar desapercibidos hasta el final."
     : "Consiguió pasar desapercibido hasta el final.";
+  if (innocentsWon) {
+    outcomeText = "Los inocentes descubrieron a todos los impostores.";
+  } else if (finalResult?.reason === "round_limit") {
+    outcomeText = "Al menos un impostor sobrevivió a la última votación.";
+  } else if (finalResult?.impostorIds) {
+    const survivingImpostors = impostors.filter((player) => player.isAlive).length;
+    const survivingInnocents = finalPlayers.filter((player) => player.isAlive).length - survivingImpostors;
+    if (survivingInnocents === 0 && survivingImpostors > 0) {
+      outcomeText = "Solo quedaron impostores en juego.";
+    } else if (survivingImpostors > survivingInnocents) {
+      outcomeText = "Quedaron más impostores que inocentes.";
+    } else if (survivingImpostors === survivingInnocents && survivingImpostors > 0) {
+      outcomeText = "Quedó la misma cantidad de impostores e inocentes.";
+    }
+  }
   const handleContinue = () => {
     navigate("/lobby", { replace: true });
   };
@@ -54,10 +66,19 @@ export default function GameEnd() {
         <h2 className="mb-4 text-lg font-semibold">Así se jugó la partida</h2>
         {roundResults.map((result) => <div key={result.round} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-3">
           <span className="text-sm text-muted-foreground">Ronda {result.round}</span>
-          {result.eliminatedPlayer ? <div className="flex min-w-0 items-center gap-2">
-            <img src={result.eliminatedPlayer.avatarUrl} alt="" className="size-8 rounded-lg object-cover" />
-            <span className="min-w-0 break-words text-sm font-medium">{result.eliminatedPlayer.username}</span>
-            <span className={`text-xs ${result.wasImpostor ? "text-impostor" : "text-muted-foreground"}`}>{result.wasImpostor ? "Impostor" : "Inocente"}</span>
+          {result.eliminatedPlayer ? <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <img src={result.eliminatedPlayer.avatarUrl} alt="" className="size-8 rounded-lg object-cover" />
+              <span className="min-w-0 break-words text-sm font-medium">{result.eliminatedPlayer.username}</span>
+              <span className={`text-xs ${result.wasImpostor ? "text-impostor" : "text-muted-foreground"}`}>{result.wasImpostor ? "Impostor" : "Inocente"}</span>
+            </div>
+            {result.wasImpostor && result.remainingImpostors !== undefined && (
+              <p className="text-sm text-muted-foreground">
+                {result.remainingImpostors === 0 ? "Era el último impostor."
+                  : result.remainingImpostors === 1 ? "Quedaba 1 impostor en juego."
+                  : `Quedaban ${result.remainingImpostors} impostores en juego.`}
+              </p>
+            )}
           </div> : <span className="text-sm text-muted-foreground">Sin eliminación</span>}
         </div>)}
       </section>
