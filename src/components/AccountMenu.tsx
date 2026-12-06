@@ -11,26 +11,41 @@ import { User, LogOut } from "lucide-react";
 import { useUserStore } from "@/store/useUserStore";
 import { getDisplayName } from "@/lib/displayName";
 
+const accountTriggerClass = "flex shrink-0 items-center gap-2 rounded-md px-3 py-2";
+
+function AccountMenuSkeleton() {
+  return (
+    <div className={accountTriggerClass} role="status">
+      <span className="sr-only">Cargando menú de cuenta…</span>
+      <span aria-hidden="true" className="size-9 shrink-0 rounded-full bg-accent/20 motion-safe:animate-pulse sm:size-10" />
+      <span aria-hidden="true" className="hidden h-4 w-28 rounded bg-accent/20 motion-safe:animate-pulse lg:block" />
+    </div>
+  );
+}
+
 export function AccountMenu() {
   const navigate = useNavigate();
-  const { user, logout } = useUserStore();
+  const { user, logout, isLoggedIn, isSessionReady } = useUserStore();
   const displayName = getDisplayName(user);
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    navigate("/", { replace: true });
   };
+
+  if (!isSessionReady) return <AccountMenuSkeleton />;
+  if (!isLoggedIn || !user) return null;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label="Abrir menú de cuenta" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent/20 transition cursor-pointer">
+        <button type="button" aria-label="Abrir menú de cuenta" className={accountTriggerClass + " cursor-pointer transition hover:bg-accent/20"}>
           <img
             src={user?.avatarUrl || "/avatars/astronaut.webp"}
             alt=""
             className="size-9 shrink-0 rounded-full border-2 border-accent shadow sm:size-10"
           />
-          <span className="hidden font-semibold text-lg text-foreground lg:inline">
+          <span className="hidden w-28 truncate text-left text-lg font-semibold text-foreground lg:inline" title={displayName}>
             {displayName}
           </span>
         </button>

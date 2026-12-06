@@ -15,6 +15,7 @@ import { fetchCategories, type Category } from "@/services/api/category";
 import LobbyChat from "@/components/LobbyChat";
 import RoomInvite from "@/components/RoomInvite";
 import LobbyAvatarPicker from "@/components/LobbyAvatarPicker";
+import { PlayerProfileAvatar, PlayerProfileButton, RoomPlayerProfiles } from "@/components/RoomPlayerProfiles";
 import type { Player } from "@/types/game";
 import { getMinimumPlayers } from "@/lib/roomModeRules";
 
@@ -124,6 +125,7 @@ export default function WaitingRoomV2() {
   const readyStatus = currentPlayer.isLobbyReady && currentPlayer.isOnline;
 
   return (
+    <RoomPlayerProfiles key={room.id} players={players}>
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-background text-foreground">
         <header className="border-b border-border bg-card">
@@ -152,11 +154,13 @@ export default function WaitingRoomV2() {
                   return (
                     <motion.article key={player.socketId} aria-label={`Jugador ${player.username}${mine ? ", tú" : ""}${player.isHost ? ", anfitrión" : ""}`} initial={{ opacity: 0, y: reducedMotion ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, delay: reducedMotion ? 0 : Math.min(index * 0.03, 0.18) }} className="relative flex min-w-0 flex-col items-center pt-3">
                       {isHost && !mine && <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="icon" variant="ghost" disabled={!!action} className="absolute -right-1 top-0 size-8" aria-label={`Opciones de ${player.username}`}><Ellipsis className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="bg-card text-foreground"><DropdownMenuItem onSelect={() => { setKickError(""); setKickTarget(player); }} className="text-red-700 focus:bg-red-50 focus:text-red-800 dark:text-red-300 dark:focus:bg-red-400/10 dark:focus:text-red-200"><LogOut aria-hidden="true" />Expulsar de la sala</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
-                      <div className={`relative flex size-24 items-center justify-center rounded-full ${twoRows ? "mb-3 sm:mb-2 sm:size-20" : "mb-3 sm:size-28"} ${mine ? "bg-accent/15 ring-1 ring-accent/40" : "bg-accent/[0.07]"}`}>
-                        <img src={mine ? displayPlayer.avatarUrl : player.avatarUrl} alt="" className={`size-20 object-contain ${twoRows ? "sm:size-[72px]" : "sm:size-24"} ${!player.isOnline ? "grayscale opacity-50" : ""}`} />
-                        {player.isHost && <span className="absolute -top-3 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-300 dark:text-amber-950"><Crown className="size-3" aria-hidden="true" />Anfitrión</span>}
-                      </div>
-                      <div className="flex max-w-full items-baseline justify-center gap-1.5"><h3 className="truncate text-base font-semibold" title={player.username}>{player.username}</h3>{mine && <span className="shrink-0 text-xs text-muted-foreground">Tú</span>}</div>
+                      <PlayerProfileButton player={player} className="flex max-w-full flex-col items-center">
+                        <PlayerProfileAvatar className={`size-24 rounded-full ${twoRows ? "mb-3 sm:mb-2 sm:size-20" : "mb-3 sm:size-28"} ${mine ? "bg-accent/15 ring-1 ring-accent/40" : "bg-accent/[0.07]"}`}>
+                          <img src={mine ? displayPlayer.avatarUrl : player.avatarUrl} alt="" className={`size-20 object-contain ${twoRows ? "sm:size-[72px]" : "sm:size-24"} ${!player.isOnline ? "grayscale opacity-50" : ""}`} />
+                          {player.isHost && <span className="absolute -top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-300 dark:text-amber-950"><Crown className="size-3" aria-hidden="true" />Anfitrión</span>}
+                        </PlayerProfileAvatar>
+                        <span className="flex max-w-full items-baseline justify-center gap-1.5"><span className="truncate text-base font-semibold" title={player.username}>{player.username}</span>{mine && <span className="shrink-0 text-xs text-muted-foreground">Tú</span>}</span>
+                      </PlayerProfileButton>
                       <p className={`mt-1 flex items-center gap-1 text-sm ${ready ? "text-teal-800 dark:text-teal-200" : "text-muted-foreground"}`}>
                         {ready ? <Check className="size-3.5" aria-hidden="true" /> : <Clock3 className="size-3.5" aria-hidden="true" />}{!player.isOnline ? "Sin conexión" : ready ? "Listo" : "Preparándose"}
                       </p>
@@ -208,5 +212,6 @@ export default function WaitingRoomV2() {
         </Dialog.Root>
       </div>
     </MotionConfig>
+    </RoomPlayerProfiles>
   );
 }

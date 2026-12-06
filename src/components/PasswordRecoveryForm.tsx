@@ -3,6 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { FormActionButton } from "@/components/ui/form-actions";
 import { Input } from "@/components/ui/input";
+import { OtpInput } from "@/components/ui/otp-input";
 import { forgotPasswordRequest, resetPasswordRequest, verifyResetOtpRequest } from "@/services/api/auth";
 import { ApiError } from "@/services/api/client";
 import { emailSchema, newPasswordFields, otpSchema, passwordHelp, passwordMismatch, passwordsMatch } from "@/services/auth/credentials";
@@ -37,7 +38,7 @@ type Props = {
 
 const inputs = {
   email: { label: "Correo electrónico", autoComplete: "email" },
-  otp: { label: "Código de recuperación", autoComplete: "one-time-code" },
+  otp: { label: "Código de recuperación" },
   password: { label: "Nueva contraseña", autoComplete: "new-password" },
   confirmPassword: { label: "Confirmar contraseña", autoComplete: "new-password" },
 };
@@ -176,29 +177,37 @@ export default function PasswordRecoveryForm({ initialEmail, retry, onCodeReques
           const secret = field === "password" || field === "confirmPassword";
           const input = inputs[field];
           const helpId = field === "password" || field === "otp" ? `${id}-help` : undefined;
+          const describedBy = [error && `${id}-error`, helpId].filter(Boolean).join(" ") || undefined;
+          function updateField(value: string) {
+            setValues((previous) => ({ ...previous, [field]: value }));
+            setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
+            setErrorMessage(null);
+          }
           return (
             <div key={field}>
               <label htmlFor={id} className="mb-1 block text-base font-medium text-muted-foreground">{input.label}</label>
               <div className="relative">
-                <Input
+                {field === "otp" ? (
+                  <OtpInput
+                    id={id}
+                    value={values.otp}
+                    readOnly={pending}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={describedBy}
+                    onValueChange={updateField}
+                  />
+                ) : <Input
                   id={id}
                   name={field}
                   type={field === "email" ? "email" : secret && !visible[field] ? "password" : "text"}
-                  inputMode={field === "otp" ? "numeric" : undefined}
-                  autoComplete={input.autoComplete}
-                  maxLength={field === "otp" ? 6 : undefined}
+                  autoComplete={inputs[field].autoComplete}
                   value={values[field]}
                   readOnly={pending}
                   aria-invalid={Boolean(error)}
-                  aria-describedby={error ? `${id}-error` : helpId}
+                  aria-describedby={describedBy}
                   className={secret ? "pr-12" : undefined}
-                  onChange={(event) => {
-                    const { value } = event.target;
-                    setValues((previous) => ({ ...previous, [field]: value }));
-                    setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
-                    setErrorMessage(null);
-                  }}
-                />
+                  onChange={(event) => updateField(event.target.value)}
+                />}
                 {secret && (
                   <button
                     type="button"

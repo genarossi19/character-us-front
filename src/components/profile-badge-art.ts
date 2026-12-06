@@ -18,6 +18,7 @@ const symbols = {
 interface BadgeDesign {
   title: string;
   detail: string;
+  publicDetail?: string;
   level: number;
   symbol: keyof typeof symbols;
   color: string;
@@ -38,32 +39,32 @@ const designs = {
     metal: "graphite", finish: "matte", cornerRadius: 0.45, strapWidth: 0.57,
   },
   rookie: {
-    title: "Debutante", detail: "Gana tu primera partida para desbloquear otro diseño.",
+    title: "Debutante", detail: "Gana tu primera partida para desbloquear otro diseño.", publicDetail: "Debutó en CharacterUs.",
     level: 1, symbol: "orbit", color: "#30bfb1", light: "#e6faf3", ink: "#10484a", trim: "#a8ede0",
     metal: "graphite", finish: "matte", cornerRadius: 0.45, strapWidth: 0.58,
   },
   winner: {
-    title: "Primera victoria", detail: "Ganaste al menos una partida.",
+    title: "Primera victoria", detail: "Ganaste al menos una partida.", publicDetail: "Ganó al menos una partida.",
     level: 2, symbol: "victory", color: "#ec684f", light: "#fff1d9", ink: "#602c37", trim: "#ffdb76",
     metal: "silver", finish: "glossy", cornerRadius: 0.37, strapWidth: 0.64,
   },
   veteran: {
-    title: "Veterano", detail: "Jugaste al menos 25 partidas.",
+    title: "Veterano", detail: "Jugaste al menos 25 partidas.", publicDetail: "Jugó al menos 25 partidas.",
     level: 3, symbol: "stripes", color: "#383e8f", light: "#e8ecff", ink: "#18244f", trim: "#b9d4f1",
     metal: "silver", finish: "metallic", cornerRadius: 0.24, strapWidth: 0.69,
   },
   impostor: {
-    title: "Impostor experto", detail: "Ganaste al menos 10 partidas como impostor.",
+    title: "Impostor experto", detail: "Ganaste al menos 10 partidas como impostor.", publicDetail: "Ganó al menos 10 partidas como impostor.",
     level: 4, symbol: "shadow", color: "#661b47", light: "#ffdeeb", ink: "#2d1228", trim: "#fb7ca3",
     metal: "graphite", finish: "holographic", foilStrength: 0.38, cornerRadius: 0.24, strapWidth: 0.72,
   },
   innocent: {
-    title: "Inocente experto", detail: "Ganaste al menos 10 partidas como inocente.",
+    title: "Inocente experto", detail: "Ganaste al menos 10 partidas como inocente.", publicDetail: "Ganó al menos 10 partidas como inocente.",
     level: 4, symbol: "clue", color: "#126c75", light: "#dafef5", ink: "#0d343e", trim: "#8cf3df",
     metal: "silver", finish: "holographic", foilStrength: 0.38, cornerRadius: 0.33, strapWidth: 0.72,
   },
   legend: {
-    title: "Leyenda", detail: "Ganaste al menos 50 partidas.",
+    title: "Leyenda", detail: "Ganaste al menos 50 partidas.", publicDetail: "Ganó al menos 50 partidas.",
     level: 5, symbol: "crown", color: "#ce8418", light: "#fff4c7", ink: "#542c0c", trim: "#ffd66b",
     metal: "gold", finish: "holographic", foilStrength: 0.7, cornerRadius: 0.37, strapWidth: 0.78,
   },
@@ -73,9 +74,9 @@ export function getBadgeDesign(rank: CredentialRank | "neutral"): BadgeDesign {
   return designs[rank];
 }
 
-function svgTexture(width: number, height: number, art: string) {
+function svgTexture(width: number, height: number, art: string, scale = 1) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${art}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">${art}</svg>`,
   )}`;
 }
 
@@ -92,7 +93,7 @@ export function badgeStrapTexture({ ink, color, light, trim, symbol, level }: Ba
     ${level >= 3 ? `<path d="M0 22h192M0 58h192" stroke="${light}" stroke-dasharray="4 5" stroke-opacity=".55" stroke-width="2"/>` : ""}
     <g transform="translate(48 40) scale(.8)" color="${level <= 1 ? ink : light}">${eye}</g>
     <g transform="translate(144 40) scale(.8)" color="${level <= 1 ? ink : trim}">${symbols[symbol]}</g>
-  `);
+  `, 2);
 }
 
 const scenes: Record<BadgeDesign["symbol"], string> = {
@@ -162,7 +163,7 @@ export function badgeTexture(
 ) {
   const { color, light, ink, trim, level, symbol, title } = design;
   const safeHandle = escapeXml(`@${username}`);
-  const handleWidth = [...username].length > 20 ? 'textLength="498" lengthAdjust="spacingAndGlyphs"' : "";
+  const handleWidth = [...username].length > 17 ? 'textLength="498" lengthAdjust="spacingAndGlyphs"' : "";
   const isFront = stats === undefined;
   const caption = level === 4 ? light : ink;
   const front = `
@@ -178,7 +179,7 @@ export function badgeTexture(
       <text x="181" y="398">${stats?.games_played ?? "—"}</text>
       <text x="459" y="398">${stats?.games_won ?? "—"}</text>
     </g>
-    <g fill="${ink}" font-size="24" font-weight="700" letter-spacing="2">
+    <g fill="${ink}" font-size="29" font-weight="700" letter-spacing="1.5">
       <text x="181" y="459">JUGADAS</text>
       <text x="459" y="459">VICTORIAS</text>
     </g>
@@ -215,13 +216,13 @@ export function badgeTexture(
       <rect x="125" y="111" width="390" height="69" rx="34.5" fill="${ink}"/>
       <g transform="translate(168 146)" color="${light}">${eye}</g>
       <g font-family="ui-rounded,'Trebuchet MS',system-ui,sans-serif" text-anchor="middle">
-        <text x="351" y="158" fill="#fff" font-size="37" font-weight="800">Character<tspan fill="${trim}">Us</tspan></text>
+        <text x="351" y="158" fill="#fff" font-size="43" font-weight="800">Character<tspan fill="${trim}">Us</tspan></text>
         ${isFront ? front : back}
-        <text x="320" y="698" fill="${caption}" font-size="${title.length > 18 ? 43 : 53}" font-weight="850">${title}</text>
-        <text x="320" y="754" fill="${caption}" opacity=".83" font-size="32" font-weight="650" ${handleWidth}>${safeHandle}</text>
+        <text x="320" y="698" fill="${caption}" font-size="${title.length > 16 ? 54 : 60}" font-weight="800">${title}</text>
+        <text x="320" y="756" fill="${caption}" font-size="41" font-weight="700" ${handleWidth}>${safeHandle}</text>
         ${pips}
-        ${isFront ? `<text x="320" y="843" fill="${caption}" font-size="23" font-weight="750" letter-spacing="4">${level ? `NIVEL ${level}` : "CREDENCIAL DE JUGADOR"}</text>` : ""}
+        ${isFront ? `<text x="320" y="843" fill="${caption}" font-size="29" font-weight="750" letter-spacing="2.5">${level ? `NIVEL ${level}` : "CREDENCIAL DE JUGADOR"}</text>` : ""}
       </g>
     </g>
-  `);
+  `, 1.6);
 }

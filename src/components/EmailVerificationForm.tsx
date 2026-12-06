@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FormActionButton } from "@/components/ui/form-actions";
-import { Input } from "@/components/ui/input";
+import { OtpInput } from "@/components/ui/otp-input";
 import { resendEmailVerificationRequest, type EmailVerificationChallenge } from "@/services/api/auth";
 import { ApiError } from "@/services/api/client";
 import { otpSchema } from "@/services/auth/credentials";
@@ -27,6 +27,7 @@ export default function EmailVerificationForm({ challenge, instructions, onVerif
   const headingRef = useRef<HTMLHeadingElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const secondsLeft = Math.max(0, Math.ceil((retryUntil - now) / 1000));
+  const retryTime = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -114,19 +115,14 @@ export default function EmailVerificationForm({ challenge, instructions, onVerif
       <form noValidate aria-busy={pending !== null} aria-describedby="verification-message" onSubmit={handleSubmit} className="grid gap-4">
         <div>
           <label htmlFor="verification-otp" className="mb-1 block text-base font-medium text-muted-foreground">Código de verificación</label>
-          <Input
+          <OtpInput
             id="verification-otp"
-            name="otp"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
             value={otp}
             readOnly={pending !== null}
             aria-invalid={error?.field === "otp"}
             aria-describedby={error?.field === "otp" ? "verification-otp-error verification-otp-help" : "verification-otp-help"}
-            onChange={(event) => {
-              setOtp(event.target.value);
+            onValueChange={(value) => {
+              setOtp(value);
               if (error?.field === "otp") setError(null);
             }}
           />
@@ -139,12 +135,12 @@ export default function EmailVerificationForm({ challenge, instructions, onVerif
       </form>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4">
-        <button type="button" className={secondaryActionClass} disabled={pending !== null || secondsLeft > 0} onClick={() => { void send("resend"); }}>
-          {pending === "resend" ? "Reenviando…" : "Reenviar código"}
+        <button type="button" className={secondaryActionClass} disabled={pending !== null || secondsLeft > 0} aria-describedby={secondsLeft > 0 ? "verification-resend-timer" : undefined} onClick={() => { void send("resend"); }}>
+          {pending === "resend" ? "Reenviando…" : "Reenviar correo"}
         </button>
         <button type="button" className={secondaryActionClass} onClick={() => onExit()}>{backLabel}</button>
       </div>
-      {secondsLeft > 0 && <p className="text-xs text-muted-foreground">Podrás reenviar el código en {secondsLeft} s.</p>}
+      {secondsLeft > 0 && <p id="verification-resend-timer" className="text-xs tabular-nums text-muted-foreground">Podrás reenviar el correo en {retryTime}.</p>}
     </>
   );
 }

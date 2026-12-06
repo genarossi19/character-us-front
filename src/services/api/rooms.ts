@@ -11,6 +11,7 @@ export interface PublicRoomSummary {
   impostorCount: number;
   playerCount: number;
   maxPlayers: number;
+  maxRounds?: RoomSettings["maxRounds"];
 }
 
 export async function fetchPublicRooms(signal: AbortSignal): Promise<PublicRoomSummary[]> {

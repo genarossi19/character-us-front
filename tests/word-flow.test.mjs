@@ -187,6 +187,7 @@ function componentHarness(client) {
   const { default: ClueBoard } = loadSource("src/components/game/ClueBoard.tsx", {
     "react/jsx-runtime": jsxRuntime,
     "lucide-react": { Check: "svg", Clock3: "svg", MessageSquareText: "svg", PencilLine: "svg", UserRoundX: "svg" },
+    "@/components/RoomPlayerProfiles": { PlayerProfileButton: ({ children }) => children, PlayerProfileAvatar: "span" },
     "@/store/useGameStore": { useGameStore: () => client.game.getState() },
     "@/store/useRoomStore": { useRoomStore: client.roomStore },
   });
@@ -543,6 +544,7 @@ function oralTurnHarness(client) {
     "react/jsx-runtime": jsxRuntime,
     react: { useState, useRef: (value) => useState({ current: value })[0] },
     "lucide-react": { Check: "svg", LoaderCircle: "svg" },
+    "@/components/RoomPlayerProfiles": { PlayerProfileButton: ({ children }) => children, PlayerProfileAvatar: "span" },
     "@/store/useGameStore": { useGameStore: () => client.game.getState() },
     "@/store/useRoomStore": { useRoomStore: client.roomStore },
     "@/hooks/useSocketGame": { useSocketGame: client.hooks.useSocketGame },

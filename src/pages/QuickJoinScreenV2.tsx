@@ -43,6 +43,7 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
     state?.invalidInvite ? "El enlace de invitación no es válido. Puedes ingresar el código de la sala." : null
   );
   const abortRef = useRef<AbortController | null>(null);
+  const waitingForIdentity = step === "name" && !isSessionReady;
 
   const clearError = () => setErrorMsg(null);
 
@@ -124,6 +125,15 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
   };
 
   const renderStep = () => {
+    if (waitingForIdentity) {
+      return (
+        <CardContent className="space-y-4 sm:px-10">
+          <div aria-hidden="true" className="h-14 rounded-md border border-border bg-muted/40 motion-safe:animate-pulse sm:h-16" />
+          <div aria-hidden="true" className="h-10 rounded-md bg-accent/15 motion-safe:animate-pulse" />
+        </CardContent>
+      );
+    }
+
     switch (step) {
       case "code":
         return (
@@ -163,7 +173,9 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
             <div className="flex flex-col gap-4">
               <ErrorBanner />
               {isLoggedIn ? (
-                <p className="text-center text-muted-foreground">Entrarás como {getDisplayName(user)}</p>
+                <p className="flex min-h-14 items-center justify-center gap-x-1 rounded-md border border-accent/20 bg-accent/5 px-3 py-2 text-center text-muted-foreground sm:min-h-16">
+                  <span>Ingresarás como <strong className="font-semibold text-foreground">{getDisplayName(user)}</strong></span>
+                </p>
               ) : <div>
                 <label
                   htmlFor="username"
@@ -242,7 +254,7 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
       case "code":
         return "Unirse a una sala";
       case "name":
-        return isLoggedIn ? "Unirse a la sala" : "¿Cómo te llamas?";
+        return waitingForIdentity || isLoggedIn ? "Unirse a la sala" : "¿Cómo te llamas?";
       case "password":
         return "Contraseña de la sala";
     }
@@ -278,7 +290,7 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
       <div className="flex min-h-screen flex-col bg-background page-gutter pb-10 pt-24 text-foreground">
         <AccessHeader onBack={handleBack} />
         <main className="mx-auto flex w-full max-w-xl flex-1 sm:max-w-2xl items-center py-6">
-          <motion.div className="w-full" initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+          <div className="w-full">
             <Card className="w-full gap-7 overflow-hidden border-accent/20 bg-card pb-7 pt-0 shadow-lg shadow-black/5 sm:pb-10">
               <div className="relative flex h-36 items-center justify-between overflow-hidden border-b border-accent/15 bg-accent/8 px-6 sm:h-44 sm:px-10">
                 <div className="relative z-10 space-y-3">
@@ -294,13 +306,15 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
               </div>
               <CardHeader className="gap-3 sm:px-10">
                 <CardTitle><h1 className="text-3xl font-semibold sm:text-4xl">{getTitle()}</h1></CardTitle>
-                <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">{getSubtitle()}</p>
+                <p role={waitingForIdentity ? "status" : undefined} className="text-base leading-relaxed text-muted-foreground sm:text-lg">
+                  {waitingForIdentity ? "Verificando tu sesión…" : getSubtitle()}
+                </p>
                 {!inviteRoomId && step !== "code" && <p className="mt-3 inline-flex w-fit items-center gap-2 rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground"><Hash className="size-4 text-accent" aria-hidden="true" />Sala <span className="font-semibold tracking-widest text-foreground">{roomCode}</span></p>}
               </CardHeader>
-              <motion.div key={step} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}>
+              <div key={step} aria-busy={waitingForIdentity}>
                 {renderStep()}
-              </motion.div>
-              {(joining || !isSessionReady) && <p role="status" className="px-6 text-sm text-muted-foreground sm:px-8">{joining ? "Esperando respuesta…" : "Verificando tu sesión…"}</p>}
+              </div>
+              {(joining || (!isSessionReady && !waitingForIdentity)) && <p role="status" className="px-6 text-sm text-muted-foreground sm:px-8">{joining ? "Esperando respuesta…" : "Verificando tu sesión…"}</p>}
             </Card>
             {isSessionReady && !isLoggedIn && (
               <div className="mt-5 text-center text-sm text-muted-foreground">
@@ -315,7 +329,7 @@ function JoinRoomForm({ inviteRoomId }: { inviteRoomId?: string }) {
                 </div>
               </div>
             )}
-          </motion.div>
+          </div>
         </main>
       </div>
     </MotionConfig>

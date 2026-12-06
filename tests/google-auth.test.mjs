@@ -73,6 +73,14 @@ test("Google stores only CharacterUs session, retains backend username/name and 
   assert.equal(storage.has("characterus.session"), false);
 });
 
+test("Google Sign-In admite localhost y HTTPS y se omite en las direcciones HTTP de la red local", () => {
+  const { supportsGoogleSignInOrigin } = load("src/services/auth/googleIdentity.ts", {});
+  assert.equal(supportsGoogleSignInOrigin(new URL("http://localhost:5173")), true);
+  assert.equal(supportsGoogleSignInOrigin(new URL("http://127.0.0.1:5173")), true);
+  assert.equal(supportsGoogleSignInOrigin(new URL("https://characterus-front.onrender.com")), true);
+  assert.equal(supportsGoogleSignInOrigin(new URL("http://192.168.1.72:5173")), false);
+});
+
 test("GIS loads once, initializes once and ignores callbacks after unmount", async () => {
   const scripts = [];
   let initializeCount = 0;

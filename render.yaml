@@ -4,8 +4,15 @@ services:
   - type: web
     name: characterus-front
     runtime: static
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://characterus-api.onrender.com/api
+      - key: VITE_SOCKET_URL
+        value: https://characterus-api.onrender.com
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
     routes:
       - type: rewrite
         source: /*

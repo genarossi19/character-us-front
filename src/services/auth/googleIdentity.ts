@@ -14,6 +14,10 @@ let loading: Promise<GoogleIdentity> | null = null;
 let initialized = false;
 let credentialHandler: ((credential: string) => void) | null = null;
 
+export function supportsGoogleSignInOrigin({ protocol, hostname }: Pick<Location, "protocol" | "hostname">): boolean {
+  return protocol === "https:" || (protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
+}
+
 export function loadGoogleIdentity(): Promise<GoogleIdentity> {
   if (window.google?.accounts.id) return Promise.resolve(window.google.accounts.id);
   if (loading) return loading;

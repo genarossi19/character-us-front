@@ -190,6 +190,8 @@ const RING_TUBE = 0.0135;
 const EYELET_RADIUS = 0.036;
 const CLAMP_BODY = 0.15;
 const FACE_WIDTH = 1024;
+// Supersample the small printed details even on standard-density displays.
+const RENDER_PIXEL_RATIO = 2;
 
 const FINISHES: Record<string, FinishLook> = {
   glossy: { roughness: 0.42, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, foil: 0, anisotropy: 0 },
@@ -1065,7 +1067,7 @@ const Lanyard = ({
     let visible = true;
     let alive = true;
     let placed = false;
-    let hovering = false;
+    let hoverPoint: Point | null = null;
     let press: Press | null = null;
     let imageToken = 0;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -1290,6 +1292,7 @@ const Lanyard = ({
       cardGroup.quaternion.copy(sim.body.quaternion);
       updateBand();
       renderer.render(scene, camera);
+      if (hoverPoint && !sim.grab) updateCardHover();
     };
 
     const physics = (): Physics => {
@@ -1362,8 +1365,24 @@ const Lanyard = ({
       return hits[0] || null;
     };
 
-    const setCursor = (value: string) => {
-      if (canvas.style.cursor !== value) canvas.style.cursor = value;
+    const updateCardHover = () => {
+      if (!hoverPoint || !settingsRef.current!.interactive || sim.grab) {
+        canvas.removeAttribute('data-card-hover');
+        return;
+      }
+      toPointer(hoverPoint);
+      const insideCanvas = Math.abs(pointer.x) <= 1 && Math.abs(pointer.y) <= 1;
+      canvas.toggleAttribute('data-card-hover', insideCanvas && !!pickCard());
+    };
+
+    const trackCardHover = (event: PointerEvent) => {
+      hoverPoint = event.pointerType === 'touch' ? null : { clientX: event.clientX, clientY: event.clientY };
+      updateCardHover();
+    };
+
+    const clearCardHover = () => {
+      hoverPoint = null;
+      canvas.removeAttribute('data-card-hover');
     };
 
     const flip = (point: THREE.Vector3) => {
@@ -1393,23 +1412,22 @@ const Lanyard = ({
       };
       press = { x: event.clientX, y: event.clientY, time: performance.now(), point: hit.point.clone() };
       canvas.setPointerCapture?.(event.pointerId);
-      setCursor('grabbing');
+      canvas.removeAttribute('data-card-hover');
+      canvas.style.cursor = 'grabbing';
       event.preventDefault();
       start();
     };
 
     const onPointerMove = (event: PointerEvent) => {
       if (!settingsRef.current!.interactive) return;
-      toPointer(event);
       if (sim.grab) {
+        toPointer(event);
         if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6) press = null;
         raycaster.ray.at(sim.grab.reach, sim.grab.target);
         start();
         return;
       }
-      if (event.pointerType === 'touch') return;
-      hovering = !!pickCard();
-      setCursor(hovering ? 'grab' : '');
+      trackCardHover(event);
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -1418,7 +1436,9 @@ const Lanyard = ({
       if (press && event.type === 'pointerup' && performance.now() - press.time < 450) flip(press.point);
       press = null;
       canvas.releasePointerCapture?.(event.pointerId);
-      setCursor(hovering && event.pointerType !== 'touch' ? 'grab' : '');
+      canvas.style.cursor = '';
+      if (event.type === 'pointerup') trackCardHover(event);
+      else clearCardHover();
       start();
     };
 
@@ -1441,6 +1461,7 @@ const Lanyard = ({
     canvas.addEventListener('webglcontextlost', onContextLost);
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerleave', clearCardHover);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('lostpointercapture', onPointerUp);
@@ -1449,8 +1470,7 @@ const Lanyard = ({
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(view.width, view.height, false);
+      renderer.setDrawingBufferSize(view.width, view.height, RENDER_PIXEL_RATIO);
       apply();
       render();
     };
@@ -1481,6 +1501,7 @@ const Lanyard = ({
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerleave', clearCardHover);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('lostpointercapture', onPointerUp);

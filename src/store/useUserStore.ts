@@ -95,6 +95,10 @@ function googleSessionHint(value?: boolean): boolean {
   }
 }
 
+export function hasGoogleSessionHint(): boolean {
+  return googleSessionHint();
+}
+
 if (typeof window !== "undefined") {
   // Do not keep a JWT in the legacy localStorage session after this migration.
   localStorage.removeItem(LEGACY_SESSION_KEY);

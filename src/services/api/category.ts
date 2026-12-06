@@ -12,6 +12,7 @@ export interface Character {
   name: string;
   description?: string;
   image?: string;
+  imageUrl?: string | null;
   category_id: string;
 }
 

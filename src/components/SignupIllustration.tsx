@@ -1,9 +1,5 @@
-import { motion, useReducedMotion } from "motion/react";
-import { isAuthTransitionActive } from "@/hooks/useAuthNavigation";
-
 // A local preview of a seat at the game table, never actual room/role state.
 export default function SignupIllustration({ username }: { username: string }) {
-  const reduced = useReducedMotion() || isAuthTransitionActive();
   const name = username.trim() || "Tu nombre aquí";
   const characters = Array.from(name);
   const displayName = characters.length > 15 ? `${characters.slice(0, 14).join("")}…` : name;
@@ -33,7 +29,7 @@ export default function SignupIllustration({ username }: { username: string }) {
       </g>
       <path d="m299 103 24 8-9 16" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M319 112c-3 24-18 43-38 52" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 6" />
-      <motion.g initial={reduced ? false : { y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.35, ease: "easeOut" }}>
+      <g>
         <ellipse cx="211" cy="262" rx="135" ry="9" fill="var(--accent)" fillOpacity="0.08" />
         <path d="M210 179v17" stroke="var(--accent)" strokeWidth="2" strokeDasharray="3 4" />
         <rect x="66" y="195" width="288" height="64" rx="12" fill="var(--card)" stroke="var(--accent)" strokeWidth="2" />
@@ -42,7 +38,7 @@ export default function SignupIllustration({ username }: { username: string }) {
         <text x="141" y="242" fill="var(--foreground)" fontSize="21" fontWeight="600">{displayName}</text>
         <circle cx="340" cy="198" r="10" fill="var(--accent)" />
         <path d="m335 198 3 3 6-7" stroke="#fff" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </motion.g>
+      </g>
     </svg>
   );
 }

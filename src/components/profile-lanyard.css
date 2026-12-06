@@ -47,6 +47,18 @@
   aspect-ratio: 32 / 45;
 }
 
+.profile-badge-panel .profile-badge-scene {
+  height: clamp(16rem, 39dvh, 19rem);
+}
+
+.profile-badge-panel .badge-preview::before {
+  --strap-preview-length: 2.25rem;
+}
+
+.profile-badge-panel .badge-preview button {
+  width: 9rem;
+}
+
 .profile-badge-scene[data-legend="true"] {
   isolation: isolate;
 }

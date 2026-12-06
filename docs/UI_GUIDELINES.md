@@ -7,7 +7,7 @@
 - `BackButton` y `FormActionButton` de [`form-actions.tsx`](../src/components/ui/form-actions.tsx) definen el tamaño compartido de 40 px, fuente de 18 px y `rounded-md`. Usá `tone="accent"` para acciones principales y `type="submit"` explícito al enviar. “← Volver” usa el color de la superficie; `onDarkBackground` aplica en fondos oscuros explícitos.
 - Los campos de cuenta usan `Input` de 48 px y 16 px, etiquetas visibles, autocompletado y botones de contraseña independientes. El login usa formulario de hasta 400 px con marca a la izquierda en escritorio; registro invierte la composición y apila los cuatro campos en móvil.
 - Mantené el formulario y Google montados durante el envío. Bloqueá con `inert`, conservá los datos al fallar y enfocá el error junto al formulario.
-- Usá `useAuthNavigation` entre Login y Registrarse. Conservá `auth-visual` y `auth-frame` en la transición de escritorio de 600 ms, y el foco en el título. Móvil, movimiento reducido y navegadores sin soporte usan navegación SPA directa.
+- Usá `useAuthNavigation` entre Login y Registrarse. Usá navegación directa y conservá el foco en el título. Reservá la altura del botón de Google con un skeleton y mantené el formulario visible durante el envío.
 - `RoomCodeInput` presenta seis casillas con un input accesible. Conservá pegado, Enter, edición secuencial y el comportamiento de PIN de sala.
 
 ## Creación y lobby

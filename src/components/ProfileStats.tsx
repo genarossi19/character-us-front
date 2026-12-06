@@ -64,18 +64,39 @@ function StatsSummary({ stats }: { stats: PlayerStats }) {
 }
 
 export function ProfileStats({ stats, failed, retry }: ReturnType<typeof useProfileStats>) {
+  const loading = !failed && !stats;
   return (
-    <section aria-labelledby="profile-stats" className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby="profile-stats" aria-busy={loading} className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <h2 id="profile-stats" className="mb-3 font-fredoka text-2xl font-medium">Estadísticas</h2>
       {failed ? (
         <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm">
-          <p role="alert">No pudimos cargar tu credencial y tus estadísticas.</p>
+          <p role="alert">No pudimos cargar la credencial y las estadísticas.</p>
           <Button type="button" variant="outline" className="mt-3" onClick={retry}>
             Reintentar
           </Button>
         </div>
-      ) : stats && (
+      ) : stats ? (
         <StatsSummary stats={stats} />
+      ) : (
+        <div aria-hidden="true" className="motion-safe:animate-pulse">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
+            {[0, 1, 2, 3].map((slot) => (
+              <div key={slot} className="space-y-2 bg-card p-3 sm:px-3.5">
+                <div className="h-7 w-8 rounded bg-muted" />
+                <div className="h-7 w-full rounded bg-muted/70" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 h-4 w-16 rounded bg-muted" />
+          <div className="mt-1 divide-y divide-border">
+            {[0, 1].map((row) => (
+              <div key={row} className="space-y-2 py-2.5">
+                <div className="h-4 w-3/5 rounded bg-muted" />
+                <div className="h-1.5 w-2/5 rounded-full bg-muted/70" />
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </section>
   );

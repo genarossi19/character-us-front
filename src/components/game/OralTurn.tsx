@@ -4,6 +4,7 @@ import { useGameStore } from "@/store/useGameStore";
 import { useRoomStore } from "@/store/useRoomStore";
 import { useSocketGame } from "@/hooks/useSocketGame";
 import { FormActionButton } from "@/components/ui/form-actions";
+import { PlayerProfileAvatar, PlayerProfileButton } from "@/components/RoomPlayerProfiles";
 
 export default function OralTurn() {
   const { phase, currentTurnPlayerId, hasSubmittedWord, completedTurns } = useGameStore();
@@ -25,7 +26,13 @@ export default function OralTurn() {
     finally { busy.current = false; setSending(false); }
   };
   return <section className="space-y-5 rounded-2xl border border-border bg-card p-6 text-center">
-    {active && <img src={active.avatarUrl} alt="" className="mx-auto size-24 object-contain" />}
+    {active && (
+      <PlayerProfileButton player={active} className="mx-auto block">
+        <PlayerProfileAvatar className="size-24">
+          <img src={active.avatarUrl} alt="" className="size-full object-contain" />
+        </PlayerProfileAvatar>
+      </PlayerProfileButton>
+    )}
     <h2 aria-live="polite" className="text-2xl font-semibold">{mine && !done ? "Tu turno" : active && !turnDone ? `Turno de ${active.username}` : "Esperando el siguiente turno"}</h2>
     <p className="text-base text-muted-foreground">{canConfirm ? "Di tu palabra en voz alta y pulsa el botón para pasar al siguiente turno sin esperar a que termine el tiempo." : !currentPlayer?.isAlive ? "Estás observando la partida." : mine && done ? "Palabra confirmada. Esperando el siguiente turno del servidor." : "Escucha la palabra del grupo."}</p>
     {canConfirm && <div className="mx-auto max-w-xs"><FormActionButton tone="accent" disabled={sending} onClick={() => void confirm()}>{sending ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{sending ? "Confirmando…" : "Ya dije mi palabra"}</FormActionButton></div>}

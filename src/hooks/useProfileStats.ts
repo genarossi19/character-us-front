@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { authenticatedApi } from "@/services/api/client";
+import { authenticatedApi, publicApi } from "@/services/api/client";
 
 export interface PlayerStats {
   games_played: number;
@@ -24,11 +24,11 @@ export interface PlayerCredential {
 }
 
 interface ProfileResponse {
-  user: PlayerStats & { id: string; username: string };
+  user: PlayerStats & { id: string; username: string; name?: string | null };
   credential: PlayerCredential;
 }
 
-export function useProfileStats(id: string | null) {
+export function useProfileStats(id: string | null, visibility: "private" | "public" = "private") {
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -36,7 +36,9 @@ export function useProfileStats(id: string | null) {
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    authenticatedApi.get<ProfileResponse>("/stats/me", { signal: controller.signal, timeout: 8_000 })
+    const client = visibility === "public" ? publicApi : authenticatedApi;
+    const path = visibility === "public" ? `/stats/user/${encodeURIComponent(id)}/profile` : "/stats/me";
+    client.get<ProfileResponse>(path, { signal: controller.signal, timeout: 8_000 })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
         if (data.user.id !== id || !data.credential) throw new Error("Credencial de perfil no disponible");
@@ -44,7 +46,7 @@ export function useProfileStats(id: string | null) {
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [id, attempt]);
+  }, [id, attempt, visibility]);
 
   function retry() {
     setFailed(false);

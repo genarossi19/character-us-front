@@ -6,6 +6,7 @@ import SignupScreenV2 from "./pages/SignupScreenV2";
 import HomePage from "./pages/HomePage";
 import NotFound from "./pages/NotFound";
 import { ThemeProvider } from "./components/theme-provider";
+import NavBarLoggued from "./components/NavBarLoggued";
 import RoomInactivityWarning from "./components/RoomInactivityWarning";
 
 // V2 pages
@@ -56,16 +57,19 @@ function AuthenticatedOnlyRoute({ children, pending }: { children: ReactNode; pe
 
   if (!isSessionReady) {
     return pending ?? (
-      <div className="flex min-h-screen items-center justify-center bg-background page-gutter">
-        <p className="animate-pulse text-lg font-semibold text-muted-foreground">
-          Validando tu sesión...
-        </p>
+      <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <NavBarLoggued />
+        <main className="flex flex-1 items-center justify-center page-gutter pt-16 md:pt-20">
+          <p role="status" className="text-lg font-semibold text-muted-foreground">
+            Validando tu sesión…
+          </p>
+        </main>
       </div>
     );
   }
 
   if (!isLoggedIn) {
-    return <Navigate to="/join" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return children;

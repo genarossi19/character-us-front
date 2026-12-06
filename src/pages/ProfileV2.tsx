@@ -1,4 +1,3 @@
-import { GameDataLoading } from "@/components/GameDataLoading";
 import { AccessHeader } from "@/components/AccessHeader";
 import { ProfileAvatarPicker } from "@/components/ProfileAvatarPicker";
 import { ProfileBadgeProgress } from "@/components/ProfileBadgeProgress";
@@ -20,8 +19,29 @@ export function ProfileLoading() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <AccessHeader onBack={() => navigate(-1)} />
-      <GameDataLoading title="Preparando tu perfil" description="Cargando tu información y tus logros…" />
+      <AccessHeader onBack={() => navigate(-1)} showAccount />
+      <main className="page-container max-w-5xl space-y-4 pb-8 pt-22 md:pt-26" aria-busy="true">
+        <h1 className="font-fredoka text-3xl font-semibold tracking-tight sm:text-4xl">Mi perfil</h1>
+        <p role="status" className="sr-only">Cargando tu perfil y tus logros…</p>
+        <div aria-hidden="true" className="space-y-4 motion-safe:animate-pulse">
+          <div className="flex min-h-24 items-center gap-4 rounded-2xl border border-border bg-card p-4">
+            <div className="size-15 rounded-2xl bg-muted" />
+            <div className="space-y-2">
+              <div className="h-5 w-36 rounded bg-muted" />
+              <div className="h-3 w-24 rounded bg-muted" />
+            </div>
+          </div>
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,30%)] md:gap-x-6">
+            <div className="space-y-4">
+              <div className="h-28 rounded-2xl border border-border bg-card" />
+              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-4">
+                {[0, 1, 2, 3].map(slot => <div key={slot} className="h-16 rounded-lg bg-muted/60" />)}
+              </div>
+            </div>
+            <div className="mx-auto h-64 w-40 rounded-2xl bg-muted/70" />
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
@@ -80,14 +100,14 @@ function PlayerProfile({ user }: { user: User }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <AccessHeader onBack={() => navigate(-1)} />
+      <AccessHeader onBack={() => navigate(-1)} showAccount />
       <main className="page-container max-w-5xl space-y-4 pb-8 pt-22 md:pt-26">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-fredoka text-3xl font-semibold tracking-tight sm:text-4xl">Mi perfil</h1>
           <div className="ms-auto flex items-center gap-2">
             <Button type="button" variant="ghost" className="h-10 px-3 hover:bg-danger/10 hover:text-foreground" onClick={() => {
               logout();
-              navigate("/login");
+              navigate("/", { replace: true });
             }}>
               <LogOut aria-hidden="true" /> Cerrar sesión
             </Button>

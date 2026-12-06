@@ -22,7 +22,7 @@ export default function MenuV2() {
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    navigate("/", { replace: true });
   };
 
   return (

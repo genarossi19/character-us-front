@@ -5,9 +5,10 @@ interface CharacterPortraitProps {
   imageUrl?: string | null;
   name?: string | null;
   fallbackClassName: string;
+  onImageError?: () => void;
 }
 
-export default function CharacterPortrait({ imageUrl, name, fallbackClassName }: CharacterPortraitProps) {
+export default function CharacterPortrait({ imageUrl, name, fallbackClassName, onImageError }: CharacterPortraitProps) {
   const [failed, setFailed] = useState(false);
 
   if (!imageUrl || failed) {
@@ -19,7 +20,10 @@ export default function CharacterPortrait({ imageUrl, name, fallbackClassName }:
       src={imageUrl}
       alt={name ?? "Personaje"}
       className="size-full object-cover"
-      onError={() => setFailed(true)}
+      onError={() => {
+        setFailed(true);
+        onImageError?.();
+      }}
     />
   );
 }

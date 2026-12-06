@@ -1,6 +1,7 @@
 import { Check, Clock3, MessageSquareText, PencilLine, UserRoundX } from "lucide-react";
 import { useGameStore } from "@/store/useGameStore";
 import { useRoomStore } from "@/store/useRoomStore";
+import { PlayerProfileAvatar, PlayerProfileButton } from "@/components/RoomPlayerProfiles";
 
 export default function ClueBoard({ isTurnPlayerTyping = false }: { isTurnPlayerTyping?: boolean } = {}) {
   const { phase, wordHints, currentTurnPlayerId } = useGameStore();
@@ -22,11 +23,22 @@ export default function ClueBoard({ isTurnPlayerTyping = false }: { isTurnPlayer
         {entries.map(({ id, name, player, hint }) => {
           const active = phase === "word" && currentTurnPlayerId === id && !hint;
           const Icon = hint ? hint.skipped ? Clock3 : Check : active ? PencilLine : player?.isAlive ? Clock3 : UserRoundX;
+          const identity = <>
+            {player?.avatarUrl ? (
+              <PlayerProfileAvatar className="size-7">
+                <img src={player.avatarUrl} alt="" className="size-full rounded-lg object-cover" />
+              </PlayerProfileAvatar>
+            ) : <UserRoundX className="size-7 shrink-0 rounded-lg bg-muted p-1.5 text-muted-foreground" aria-hidden="true" />}
+            <span className="min-w-0 break-words text-sm font-medium">{name}{id === currentPlayer?.socketId && <span className="ml-1 text-muted-foreground">(tú)</span>}</span>
+          </>;
           return (
             <article key={id} className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 transition-colors sm:block ${active ? "border-accent bg-accent/10" : "border-border bg-card"}`}>
               <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:mb-2">
-                {player?.avatarUrl ? <img src={player.avatarUrl} alt="" className="size-7 rounded-lg object-cover" /> : <UserRoundX className="size-7 rounded-lg bg-muted p-1.5 text-muted-foreground" aria-hidden="true" />}
-                <p className="min-w-0 flex-1 break-words text-sm font-medium">{name}{id === currentPlayer?.socketId && <span className="ml-1 text-muted-foreground">(tú)</span>}</p>
+                {player ? (
+                  <PlayerProfileButton player={player} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                    {identity}
+                  </PlayerProfileButton>
+                ) : <span className="flex min-w-0 flex-1 items-center gap-2.5">{identity}</span>}
                 <Icon className={`size-4 shrink-0 ${(hint && !hint.skipped) || active ? "text-accent" : "text-muted-foreground"}`} aria-hidden="true" />
               </div>
               {hint ? <p className={`max-w-[45%] break-words text-right text-base font-semibold sm:max-w-none sm:text-left sm:text-lg ${hint.skipped ? "text-sm text-muted-foreground" : "text-foreground"}`}>{hint.skipped ? "Sin palabra" : hint.word}</p> : (

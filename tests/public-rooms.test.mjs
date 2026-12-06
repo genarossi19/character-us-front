@@ -24,7 +24,10 @@ function flatten(node) {
 
 test("public rooms refresh the authenticated listing and join the selected room through Socket.IO", async () => {
   const room = { id: "room-id", code: 123456, name: "Sala de Ana", categoryId: "category-id",
-    mode: "anonymous", playMode: "online", impostorCount: 1, playerCount: 2, maxPlayers: 4 };
+    mode: "anonymous", playMode: "online", impostorCount: 1, playerCount: 2, maxPlayers: 4, maxRounds: 5 };
+  const preview = "https://example.test/character.webp";
+  const secondPreview = "https://example.test/second-character.webp";
+  const characterRequests = [];
   const requests = [];
   let availableRooms = [];
   const api = {
@@ -43,21 +46,28 @@ test("public rooms refresh the authenticated listing and join the selected room 
   let refresh;
   const useState = (value) => {
     const index = cursor++;
-    if (!(index in slots)) slots[index] = value;
+    if (!(index in slots)) slots[index] = typeof value === "function" ? value() : value;
     return [slots[index], (update) => { slots[index] = typeof update === "function" ? update(slots[index]) : update; }];
   };
   const { default: PublicRoomsV2 } = loadSource("src/pages/PublicRoomsV2.tsx", {
     "react/jsx-runtime": jsxRuntime,
     react: { useState, useRef: (value) => useState({ current: value })[0], useEffect: (fn) => effects.push(fn) },
     "react-router": { Link: "a", useNavigate: () => () => {} },
-    "lucide-react": Object.fromEntries(["ArrowLeft", "Gamepad2", "Plus", "RefreshCw", "Search", "Users"].map((name) => [name, "svg"])),
+    "lucide-react": Object.fromEntries(["ArrowLeft", "Gamepad2", "Plus", "RefreshCw", "Search", "Users", "VenetianMask"].map((name) => [name, "svg"])),
     "@/store/useUserStore": { useUserStore: Object.assign(() => ({ user: { username: "Viewer" }, token: "access-token" }), { getState: () => ({ renewGoogleSession: async () => {} }) }) },
     "@/hooks/useSocketRoom": { useSocketRoom: () => ({ joinRoom: async (payload) => { joins.push(payload); } }) },
     "@/services/api/client": api,
-    "@/services/api/category": { fetchCategories: async () => [{ id: "category-id", name: "Personajes" }] },
+    "@/services/api/category": {
+      fetchCategories: async () => [{ id: "category-id", name: "Personajes" }],
+      fetchCharactersByCategory: async (id) => {
+        characterRequests.push(id);
+        return [{ imageUrl: null }, { imageUrl: preview }, { image: secondPreview }];
+      },
+    },
     "@/services/api/rooms": roomsApi,
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/card": { Card: "section", CardHeader: "div", CardContent: "div", CardTitle: "h2" },
+    "@/components/game/CharacterPortrait": { default: "portrait" },
     "@/components/ui/input": { Input: "input" },
     "@/components/ui/label": { Label: "label" },
     "@/components/ui/select": Object.fromEntries(["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"].map((name) => [name, name])),
@@ -72,12 +82,26 @@ test("public rooms refresh the authenticated listing and join the selected room 
   assert.ok(empty.includes("Crear sala pública"));
   assert.ok(empty.some(node => node?.props?.to === "/create?privacy=public"));
 
-  availableRooms = [room, { ...room, id: "in-person-room", name: "Sala presencial", playMode: "in_person" }];
+  availableRooms = [
+    room,
+    { ...room, id: "same-category-room", name: "Otra sala" },
+    { ...room, id: "in-person-room", name: "Sala presencial", playMode: "in_person" },
+  ];
   await refresh();
+  render();
+  const cancelImages = effects.pop()();
+  await new Promise(setImmediate);
   const cards = render();
   assert.ok(cards.includes("Sala de Ana"));
   assert.ok(!cards.includes("Sala presencial"));
   assert.ok(cards.includes("Personajes"));
+  assert.ok(cards.includes("2/4 jugadores"));
+  assert.ok(cards.includes("5 rondas"));
+  const portraits = cards.filter((node) => node?.props?.imageUrl === preview);
+  assert.equal(portraits.length, 2);
+  portraits[0].props.onImageError();
+  assert.equal(render().filter((node) => node?.props?.imageUrl === secondPreview).length, 2);
+  assert.deepEqual(characterRequests, ["category-id"]);
   const join = cards.find((element) => element?.props?.children === "Unirse");
   assert.ok(join);
   join.props.onClick();
@@ -86,6 +110,7 @@ test("public rooms refresh the authenticated listing and join the selected room 
 
   availableRooms = [];
   await refresh();
+  cancelImages();
   assert.ok(!render().includes("Sala de Ana"));
   assert.ok(requests.every((request) => request.url === "/rooms/public" && request.timeout === 5000));
   cleanups.forEach((cleanup) => cleanup());

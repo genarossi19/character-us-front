@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowLeft, Gamepad2, Plus, RefreshCw, Search, Users } from "lucide-react";
+import { ArrowLeft, Gamepad2, Plus, RefreshCw, Search, Users, VenetianMask } from "lucide-react";
 import { useUserStore } from "@/store/useUserStore";
 import { useSocketRoom, SocketAckError } from "@/hooks/useSocketRoom";
 import { ApiError } from "@/services/api/client";
-import { fetchCategories, type Category } from "@/services/api/category";
+import { fetchCategories, fetchCharactersByCategory, type Category } from "@/services/api/category";
 import { fetchPublicRooms, type PublicRoomSummary } from "@/services/api/rooms";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import CharacterPortrait from "@/components/game/CharacterPortrait";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,6 +23,9 @@ export default function PublicRoomsV2() {
   const { joinRoom } = useSocketRoom();
   const [rooms, setRooms] = useState<PublicRoomSummary[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryImages, setCategoryImages] = useState(() => new Map<string, string[]>());
+  const [failedImages, setFailedImages] = useState(() => new Set<string>());
+  const imageRequests = useRef(new Map<string, Promise<string[]>>());
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState("all");
   const [refreshAttempt, setRefreshAttempt] = useState(0);
@@ -71,6 +75,29 @@ export default function PublicRoomsV2() {
     };
   }, [token, refreshAttempt, logout, navigate]);
 
+  useEffect(() => {
+    let active = true;
+    for (const categoryId of new Set(rooms?.map((room) => room.categoryId))) {
+      let request = imageRequests.current.get(categoryId);
+      if (!request) {
+        request = fetchCharactersByCategory(categoryId).then((characters) =>
+          [...new Set(characters.flatMap((character) => {
+            const url = character.imageUrl?.trim() || character.image?.trim();
+            return url ? [url] : [];
+          }))]);
+        imageRequests.current.set(categoryId, request);
+      }
+
+      void request.then((urls) => {
+        if (!active) return;
+        setCategoryImages((previous) => previous.get(categoryId) === urls
+          ? previous
+          : new Map(previous).set(categoryId, urls));
+      });
+    }
+    return () => { active = false; };
+  }, [rooms]);
+
   async function handleJoinRoom(room: PublicRoomSummary) {
     if (!user || !token || joiningRef.current) return;
     joiningRef.current = true;
@@ -92,12 +119,12 @@ export default function PublicRoomsV2() {
     }
   }
 
-  const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+  const categoriesById = new Map(categories.map((category) => [category.id, category]));
   const query = search.trim().toLocaleLowerCase();
   const filteredRooms = rooms?.filter((room) =>
     (mode === "all" || room.mode === mode) &&
     (!query || room.name.toLocaleLowerCase().includes(query) ||
-      categoryNames.get(room.categoryId)?.toLocaleLowerCase().includes(query))
+      categoriesById.get(room.categoryId)?.name.toLocaleLowerCase().includes(query))
   ) ?? [];
 
   return (
@@ -177,29 +204,45 @@ export default function PublicRoomsV2() {
         )}
         {filteredRooms.length > 0 && (
           <ul aria-label="Salas disponibles" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filteredRooms.map((room) => (
-              <li key={room.id} className="min-w-0">
-                <Card className="h-full gap-4">
-                  <CardHeader>
-                    <CardTitle className="break-words text-xl">{room.name}</CardTitle>
-                    <p className="text-sm text-muted-foreground">{categoryNames.get(room.categoryId) ?? "Categoría no disponible"}</p>
-                  </CardHeader>
-                  <CardContent className="flex flex-1 flex-col gap-4">
-                    <div className="space-y-2 text-sm text-muted-foreground">
-                      <p className="flex items-center gap-2"><Gamepad2 className="size-4 shrink-0" aria-hidden="true" />
-                        {MODE_LABELS[room.mode]} · En línea
-                      </p>
-                      <p className="flex items-center gap-2"><Users className="size-4 shrink-0" aria-hidden="true" />
-                        {room.playerCount} / {room.maxPlayers} jugadores · {room.impostorCount} {room.impostorCount === 1 ? "impostor" : "impostores"}
-                      </p>
-                    </div>
-                    <Button className="mt-auto w-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={joiningRoomId !== null} onClick={() => void handleJoinRoom(room)}>
-                      {joiningRoomId === room.id ? "Uniéndose…" : "Unirse"}
-                    </Button>
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
+            {filteredRooms.map((room) => {
+              const category = categoriesById.get(room.categoryId);
+              const imageUrl = categoryImages.get(room.categoryId)?.find((url) => !failedImages.has(url));
+              return (
+                <li key={room.id} className="min-w-0">
+                  <Card className="h-full gap-0 overflow-hidden border-accent/20 py-0 transition-shadow hover:shadow-md">
+                    <header className="flex items-center justify-between gap-4 border-b border-accent/15 bg-accent/10 p-4">
+                      <div className="min-w-0">
+                        <p className="break-words text-sm text-muted-foreground">{category?.name ?? "Categoría no disponible"}</p>
+                        <h2 className="mt-1 break-words text-xl font-semibold leading-tight">{room.name}</h2>
+                      </div>
+                      <div aria-hidden="true" className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-card bg-accent/15 shadow-sm">
+                        <CharacterPortrait key={imageUrl} imageUrl={imageUrl} fallbackClassName="size-7 text-accent" onImageError={() => {
+                          if (imageUrl) setFailedImages((previous) => new Set(previous).add(imageUrl));
+                        }} />
+                      </div>
+                    </header>
+                    <CardContent className="flex flex-1 flex-col gap-4 p-4">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5"><Gamepad2 className="size-4 text-accent" aria-hidden="true" />{MODE_LABELS[room.mode]}</span>
+                        <span className="inline-flex items-center gap-1.5"><VenetianMask className="size-4 text-impostor" aria-hidden="true" />{`${room.impostorCount} ${room.impostorCount === 1 ? "impostor" : "impostores"}`}</span>
+                        {room.maxRounds !== undefined && <span>{room.maxRounds === null ? "Sin límite de rondas" : `${room.maxRounds} rondas`}</span>}
+                      </div>
+                      <div className="mt-auto space-y-2 rounded-lg bg-muted/35 p-3">
+                        <p className="flex items-center gap-2 text-sm font-medium">
+                          <Users className="size-4 shrink-0 text-accent" aria-hidden="true" />{`${room.playerCount}/${room.maxPlayers} jugadores`}
+                        </p>
+                        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-accent/15">
+                          <div className="h-full rounded-full bg-accent transition-[width] motion-reduce:transition-none" style={{ width: `${Math.min(100, room.playerCount / room.maxPlayers * 100)}%` }} />
+                        </div>
+                      </div>
+                      <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={joiningRoomId !== null} onClick={() => void handleJoinRoom(room)}>
+                        {joiningRoomId === room.id ? "Uniéndose…" : "Unirse"}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </li>
+              );
+            })}
           </ul>
         )}
       </main>

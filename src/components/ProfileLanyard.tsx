@@ -63,18 +63,20 @@ function BadgePreview({ frontImage, backImage, title }: { frontImage: string; ba
   );
 }
 
-type ProfileLanyardProps = { username: string; avatarUrl: string } & (
+type ProfileLanyardProps = { username: string; avatarUrl: string; showRankPreview?: boolean; perspective?: "self" | "other" } & (
   { rank: CredentialRank; stats: PlayerStats } | { rank: "neutral"; stats: null }
 );
 
 const previewRanks: CredentialRank[] = ["rookie", "winner", "veteran", "impostor", "innocent", "legend"];
 
-export function ProfileLanyard({ username, avatarUrl, rank, stats }: ProfileLanyardProps) {
+export function ProfileLanyard({ username, avatarUrl, rank, stats, showRankPreview = true, perspective = "self" }: ProfileLanyardProps) {
   const reducedMotion = useReducedMotion();
   const [unavailable, setUnavailable] = useState(false);
   const [previewRank, setPreviewRank] = useState("");
-  const displayedRank = import.meta.env.DEV ? previewRanks.find((option) => option === previewRank) ?? rank : rank;
+  const canPreviewRank = import.meta.env.DEV && showRankPreview;
+  const displayedRank = canPreviewRank ? previewRanks.find((option) => option === previewRank) ?? rank : rank;
   const design = getBadgeDesign(displayedRank);
+  const detail = perspective === "other" ? design.publicDetail ?? design.detail : design.detail;
   const portrait = useBadgePortrait(avatarUrl);
   const frontImage = badgeTexture(design, username, { portrait });
   const backImage = badgeTexture(design, username, { stats });
@@ -84,7 +86,7 @@ export function ProfileLanyard({ username, avatarUrl, rank, stats }: ProfileLany
   return (
     <section aria-labelledby="profile-badge" className="min-w-0 text-center">
       <h2 id="profile-badge" className="sr-only">Credencial de jugador</h2>
-      {import.meta.env.DEV && (
+      {canPreviewRank && (
         <div className="mx-auto mb-3 max-w-64 rounded-xl border border-dashed border-border bg-card p-3 text-left">
           <label htmlFor="profile-badge-preview" className="mb-1.5 block text-xs font-semibold text-muted-foreground">
             Vista previa de rango (desarrollo)
@@ -127,7 +129,7 @@ export function ProfileLanyard({ username, avatarUrl, rank, stats }: ProfileLany
       </div>
       <div className="mx-auto max-w-64 px-2 pb-2">
         <p className="font-fredoka text-lg font-medium text-foreground">{design.title}</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">{design.detail}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p>
         <p className="mt-2 inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <RotateCw className="size-3.5" aria-hidden="true" /> Toca la credencial para girarla
         </p>

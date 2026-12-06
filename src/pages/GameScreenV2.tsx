@@ -20,6 +20,7 @@ import GameEnd from "@/components/game/GameEnd";
 import { ThemeToggleButton } from "@/components/ui/shadcn-io/theme-toggle-button";
 import { Button } from "@/components/ui/button";
 import ServerDeadline from "@/components/game/ServerDeadline";
+import { RoomPlayerProfiles, RoomPlayersButton } from "@/components/RoomPlayerProfiles";
 import { toast } from "sonner";
 import type { GamePhase } from "@/types/game";
 
@@ -74,6 +75,7 @@ export default function GameScreenV2() {
   const roundLabel = room.settings.maxRounds ? `Ronda ${currentRound} de ${room.settings.maxRounds}` : `Ronda ${currentRound}`;
 
   return (
+    <RoomPlayerProfiles key={room.id} players={players}>
     <div className="min-h-dvh bg-background text-foreground lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden">
       <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card page-gutter py-3">
         <div className="flex items-center gap-2 sm:gap-4">
@@ -83,6 +85,7 @@ export default function GameScreenV2() {
         <div className="flex items-center gap-3 sm:gap-5">
           <ServerDeadline />
           <span className="hidden whitespace-nowrap text-sm text-muted-foreground sm:inline">{phase === "finished" ? "Final" : roundLabel}</span>
+          <RoomPlayersButton />
           <ThemeToggleButton />
           <Button ref={chatButtonRef} variant="ghost" aria-label={`Abrir ${inPerson ? "actividad" : "chat"}${unread ? `, ${unread} novedades sin leer` : ""}`} aria-haspopup="dialog" aria-expanded={chatOpen} aria-controls="game-chat" onClick={() => { setReadIds(new Set(messages.map((message) => message.id))); setChatOpen(true); }} className="relative size-11 p-0 lg:hidden">{inPerson ? <Activity className="size-5" aria-hidden="true" /> : <MessageCircle className="size-5" aria-hidden="true" />}{!inPerson && unread > 0 && <span className="absolute -right-1 top-0 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-foreground">{unread > 99 ? "99+" : unread}</span>}</Button>
         </div>
@@ -110,5 +113,6 @@ export default function GameScreenV2() {
       </div>
       {reconnectingPlayerId === currentPlayer.socketId && <div role="alert" className="fixed inset-x-4 bottom-4 z-40 rounded-xl border border-danger/40 bg-card px-4 py-3 text-center text-danger shadow-lg">Reconecta antes de que termine el tiempo: {reconnectSecondsLeft}s</div>}
     </div>
+    </RoomPlayerProfiles>
   );
 }
