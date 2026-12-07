@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import path from "path";
+import { version } from "./package.json";
 
 export default defineConfig(({ mode }) => {
   const production = mode === "production";
@@ -24,6 +25,12 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.VITE_GOOGLE_CLIENT_ID": JSON.stringify(value("VITE_GOOGLE_CLIENT_ID") ?? ""),
     },
     plugins: [react(), tailwindcss(), {
+      name: "characterus-app-version",
+      transformIndexHtml: () => [{
+        tag: "meta",
+        attrs: { name: "application-version", content: version },
+      }],
+    }, {
       name: "room-invite-network-origin",
       apply: "serve",
       transformIndexHtml(_html, context) {

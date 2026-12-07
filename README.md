@@ -37,6 +37,12 @@ Reiniciá Vite al cambiar variables. Para probar desde un celular, definí las U
 
 `/test` es un diagnóstico manual incluido en el build. Para verificar la integración, usá dos pestañas y el backend real. Probá crear, unirse, confirmar preparación, jugar, recuperar la sala al recargar y volver al mismo lobby. Probá Google con un origen autorizado y una cuenta real si el cambio afecta el acceso.
 
+## Versiones
+
+En `developer` con el árbol limpio, ejecutá `npm version patch`, `npm version minor` o `npm version major`. npm actualiza ambos archivos de paquete y crea el commit `release: vX.Y.Z` y el tag `vX.Y.Z`. El build toma la versión de `package.json` para la etiqueta `application-version` del HTML.
+
+Usá el mismo incremento en ambos repositorios, verificá los builds y publicá `developer` y el tag. Promové a `main` cuando corresponda desplegar.
+
 ## Render
 
 El frontend se sirve como Static Site. [Producción](https://characterus-front.onrender.com/) · [Configuración del Blueprint](render.yaml).
