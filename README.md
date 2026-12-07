@@ -47,6 +47,8 @@ Usá el mismo incremento en ambos repositorios, verificá los builds y publicá 
 
 El frontend se sirve como Static Site. [Producción](https://characterus-front.onrender.com/) · [Configuración del Blueprint](render.yaml).
 
+En v1.0.1 se actualizó Tailwind para retirar `tar` de su cadena de compilación y se fijó `cross-spawn` en una versión corregida para ESLint. El build mantiene el comando del Blueprint.
+
 - Build `npm ci --include=dev && npm run build` y publicación de `dist`. En **Environment**, cargá las variables de `.env.example`, incluidas las URLs HTTPS y el ID público de Google. Las variables de Render tienen prioridad sobre `.env` y se incorporan al bundle durante el build.
 - Configurá el rewrite `/*` → `/index.html` para abrir y recargar rutas de BrowserRouter. Un servicio creado manualmente requiere agregar la regla en **Redirects/Rewrites**. El Blueprint ya la declara.
 - Las invitaciones y los QR usan `/join/:roomId` con el UUID de la sala. El código de seis dígitos se ingresa en `/join`. Después de desplegar ambos servicios, verificá la apertura directa de `/login` y de una invitación válida.
